@@ -183,7 +183,7 @@ $API -p <project> corregir analisis <id> <<< '{"cuerpo":{"en":"…"},"diagramas"
 $API -p <project> mover analisis <id> <<< '{"estado":"descartado","nota":"why it stopped holding"}'
 ```
 
-## An area holds ELEVEN TYPES, each with its own door
+## An area holds TWELVE TYPES, each with its own door
 
 An **area** is a world of the project — search, the engine's infrastructure, the contract —
 and the PLACE where its work lives: what hangs from it has a type. A topic of a few weeks is
@@ -201,7 +201,8 @@ colour:
 | **Simulation** | the experiment before adopting a change: the session runs the arms, a person grades | its body, the hypothesis, the success criterion, two arms, the sample and the rubric | disenada · aprobada · corriendo · calificando · concluida · descartada |
 | **Consultation** · **Client Question** | something that holds something up: the OPEN decision, with who decides it —the person, the client or the session—; several gather in a BATCH the person answers in one go ON THE WEB, and the batch that is a client question gathers what the client decides (§The Consultation) | the batch, its title and its `queEs` —what it holds up and what happens with what is decided—; each decision, its whole frame and its `decide` | the batch's, read from its decisions: abierta · contestada · aplicada · descartada; the client's, por-preguntar · preguntada · respondida · aplicada · descartada |
 | **Visual Check** | what gets approved by LOOKING: the run of screens a session produced; the person approves each step ON THE WEB, comparing the before with the after | its `queEs`, the run it verifies, and its steps: each with the capture under judgement, how you get there, what to look at and the recommendation | abierto · contestado · aplicado · descartado |
-| **Goal** | what several pieces pursue TOGETHER —the back end, the web and the app of one feature—: it belongs to the project and is born with no place; each plan, bug or analysis names it in its `objetivo` field, and its page lists what pursues it with the progress (§The Goal) | its body with three sections, no code and within the ceiling of «What changes»: What we're after, Why and When it's achieved | abierto · logrado · descartado — closing it takes its `nota` |
+| **Verification** | what gets looked at AFTER delivery, from a date —a campaign read seven days after launch, a weekly retro, an account's first month—: no goal counts it, so none waits for it (§Verifications) | its body, with What we look at · How we look, and its `desde` (YYYY-MM-DD) | pendiente · hecha · descartada — closing it takes its `nota`: what was seen |
+| **Goal** | what several pieces pursue TOGETHER —the back end, the web and the app of one feature—: it belongs to the project and is born with no place; each plan, bug or analysis names it in its `objetivo` field, and its page lists what pursues it with the progress (§The Goal) | its body with three sections, no code and within the ceiling of «What changes»: What we're after, Why and When it's achieved | abierto · logrado · descartado — closing it takes its `nota`, and `logrado` takes no active plans: its pending plans are dropped with it |
 
 ```bash
 $API -p <project> analisis <area> <<'JSON'
@@ -404,7 +405,7 @@ blank screen.
 
 An **area** is a world of the project — search, the engine's infrastructure, the contract,
 the commercial side — and the place where its work lives: it is still there once today's
-work is done. Its dimensions: its **pieces** (the eleven types above), the **decision book**
+work is done. Its dimensions: its **pieces** (the twelve types above), the **decision book**
 (what was decided, one point at a time), the **chronology** (dated entries: what
 happened, when, why in that order), its **definition** (what it is today) and its **book**
 (what was decided and done there, newest first). A topic of a few weeks is a **piece** of its area.
@@ -1356,13 +1357,37 @@ and its `responsable` is one of the project's. Their desks are `por-hacer` and `
 checked, or **`descartada`**, with its why; both take their `nota` (400 `cierreSinNota`). The
 owner closes it from its page too, with **Done** and **Drop**.
 
+## Verifications — what gets looked at after delivery
+
+**A plan is work delivered now; what happens with time is a verification of its area**: a
+campaign read seven days after launch, the weekly retro of the reports sent, an account's first
+month on air. It is born in the area of its topic with the day it is looked at from (`desde`),
+and no goal counts it: the goal is achieved with its plans signed off, and the verification is
+looked at the day it arrives. `contexto` brings, in `verificaciones`, the pending ones whose day
+has arrived, so the session that starts sees them without remembering: it looks at each one as
+its «How we look» says, closes it with what it saw, and what it saw, when it asks for work,
+opens its plan.
+
+```bash
+$API -p <project> verificacion <area> <<'JSON'
+{"titulo":"The first read of the new campaign","queEs":"The cost per chat of each ad seven days after launch","desde":"2026-12-09",
+ "cuerpo":{"en":"# What we look at\n…\n\n# How we look\n…"}}
+JSON
+$API -p <project> contexto | jq '.verificaciones'                        # the ones whose day arrived
+$API -p <project> mover verificaciones <id> <<< '{"estado":"hecha","nota":"what was seen"}'
+$API -p <project> corregir verificaciones <id> <<< '{"desde":"2026-12-16"}'   # the day moves on
+```
+
 ## The Goal — what several pieces pursue together
 
 Work that takes several PRs —the back end, the web and the app of one feature; an index
 built in stages; a migration in parts— is split into small plans, each in the area of its
-world. **The goal is what those plans pursue together**: a project piece, with no place, that
-says what we're after and when it's achieved, and that each plan, bug or analysis names as its
-own. Its page shows **its standing and its progress** at the top —how it is going in one word
+world. **The goal is the general plan of that work, split into stages, and it is made of
+plans that can be built**: a project piece, with no place, that says what we're after and what
+is built at the end, and that each plan, bug or analysis names as its own. **It is achieved
+once no plan is active**: what gets looked at after delivery, with use or with time, is a
+verification of its area (§Verifications), and the goal closes without waiting for it. Its
+page shows **its standing and its progress** at the top —how it is going in one word
 with its percentage, the stage it is in and how many of its plans, bugs and manual steps are
 done, with its bar— and under the body its path: what holds it back, the
 timeline of its stages with each piece at its current desk, and **«Material»** with the rest
@@ -1386,11 +1411,12 @@ plan's «What changes»:
 - **Why**: what whoever asks for it needs, in their words —a short quote when there is one—,
   in two or three sentences, and the link to the piece that develops it, an analysis or a
   decision.
-- **When it's achieved**: one or two sentences with what is seen working at the end, in the
-  client's words; it says how we know —a screen, a journey, a figure—, without repeating «What
-  we're after» or listing ticket states. It is what the session signing off its last plan
-  reads against what was signed: something defined that it checks at closing, or its plans
-  done. What only shows in use goes in a final check plan, the last one of its map.
+- **When it's achieved**: one or two sentences with what is built and running once its last
+  plan is signed off, in the client's words; it says how we know —a screen, a journey, a
+  figure—, without repeating «What we're after» or listing ticket states. It is what the
+  session signing off its last plan reads against what was signed, and its signed-off plans
+  fulfil it. What happens with time —a campaign read seven days after launch, a weekly retro,
+  an account's first month— is a verification of the area of its topic, with its date (§Verifications).
 
 The 400 `aperturaIncompleta` names them with what each one states, and the one that brings
 code or goes over its ceiling answers `seccionConCodigo` or `seccionLarga`, naming it. **The
@@ -1738,6 +1764,15 @@ one line, which names every open goal it unblocked (its `destraba`), and when so
 missing, that is the next plan. Dropping a goal is the
 person's call. The person closes it from the goal's page
 too, with **Achieved** and **No longer pursued**, each with its line.
+
+**The door enforces the definition when the goal is achieved**, through the API and from the
+page: a piece under way —a plan commissioned, in progress or delivered, a requested manual
+step, an idea or a script in progress— holds the closing back with 400 `trabajoActivo`, which
+names each one; it gets signed off, dropped or moved to another goal, and the goal is achieved
+after that. **Pending plans, the ones never dispatched, are dropped with the closing**, each
+with the achievement's note, and the answer names them in `descartados` (each with its `id`
+and its `titulo`); an open bug stays open in its area, and a plan with a creative deliverable
+moves through its own review.
 
 **An area the project opened to gather the plans of one initiative becomes a goal** of the
 project, through the `objetivos` adaptation, which the owner runs: the goal opens in the

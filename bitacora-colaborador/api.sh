@@ -927,6 +927,7 @@ buscar)
   leer "/api/buscar?q=$(uri "$1")"
   ;;
 # El sistema del proyecto en una llamada: el dominio, el stack, los flujos y las fuentes, MÁS las
+# `verificaciones` que llegaron a su día (las pendientes cuyo `desde` es hoy o antes) y las
 # instrucciones del ciclo en este tenant (el markdown crudo, o null). Las skills las trae el
 # plugin y viven en el disco de la sesión. /thinking y /coding la hacen en su paso 0 y
 # obedecen las instrucciones.
@@ -1393,20 +1394,20 @@ pdf)
     node "$PLUGIN_DIR/pdf.mjs" "$tipo_pdf" "$id_pdf" "$@"
   ;;
 # ─────────────────────────────────────────────────────────────────────────────
-# LOS TIPOS DE UNA SUB-ÁREA — analisis · ideas · guiones · planes · bugs · gestiones · client-reports · decisiones · simulaciones · consultas · consultas-cliente · chequeos · objetivos
+# LOS TIPOS DE UNA SUB-ÁREA — analisis · ideas · guiones · planes · bugs · gestiones · verificaciones · client-reports · decisiones · simulaciones · consultas · consultas-cliente · chequeos · objetivos
 #
 # Una sub-área es el lugar y adentro cuelgan cosas de tipo distinto. El tipo se nombra
 # en plural y en la misma palabra que se lee en la app, así lo que se escribe y lo
 # que se navega dicen igual.
 # ─────────────────────────────────────────────────────────────────────────────
 tipo)
-  exige 1 "tipo <analisis|briefs|ideas|guiones|planes|bugs|gestiones|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [estado]" "$@"
+  exige 1 "tipo <analisis|briefs|ideas|guiones|planes|bugs|gestiones|verificaciones|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [estado]" "$@"
   leer "/api/items/$(uri "$1")${2:+?estado=$(uri "${2:-}")}"
   ;;
 abiertos)
   # Con la palabra de prioridad deja solo esas: `abiertos bugs critico` son los críticos sin cerrar,
   # y `abiertos planes algun-dia` lo que espera su momento en todas las áreas.
-  exige 1 "abiertos <analisis|briefs|ideas|guiones|planes|bugs|gestiones|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [prioridad]" "$@"
+  exige 1 "abiertos <analisis|briefs|ideas|guiones|planes|bugs|gestiones|verificaciones|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [prioridad]" "$@"
   leer "/api/items/$(uri "$1")?abiertos${2:+&prioridad=$(uri "${2:-}")}"
   ;;
 de-la-subarea | del-hilo)
@@ -1450,7 +1451,7 @@ analisis)
     escribir POST "/api/hilos/$(uri "$1")/analisis"
   fi
   ;;
-brief | idea | guion | plan | bug | gestion | client-report | simulacion | consulta | consulta-cliente | chequeo)
+brief | idea | guion | plan | bug | gestion | verificacion | client-report | simulacion | consulta | consulta-cliente | chequeo)
   exige 1 "$comando <subarea>   < JSON" "$@"
   # Un id donde va la sub-área es la lectura confundida con el alta: se nombra la lectura.
   if [ -t 0 ] && [[ "$1" =~ ^[0-9a-f]{24}$ ]]; then
@@ -1469,6 +1470,7 @@ brief | idea | guion | plan | bug | gestion | client-report | simulacion | consu
     plan) ruta_tipo=planes ;;
     bug) ruta_tipo=bugs ;;
     gestion) ruta_tipo=gestiones ;;
+    verificacion) ruta_tipo=verificaciones ;;
     client-report) ruta_tipo=client-reports ;;
     simulacion) ruta_tipo=simulaciones ;;
     consulta) ruta_tipo=consultas ;;
@@ -3398,7 +3400,7 @@ Uso: bitacora-api [-p <proyecto>] <comando>
   bitacora-api version [<carpeta de la skill>]   (la doctrina que la sesión cargó, la instalada y la última publicada — lo primero de cada invocación)
 
 El sistema del proyecto — la tríada y las instrucciones. Primera lectura al llegar:
-  bitacora-api contexto                     (el dominio + el glosario + el stack + los flujos + las fuentes + las instrucciones, de una)
+  bitacora-api contexto                     (el dominio + el glosario + el stack + los flujos + las fuentes + las instrucciones + las verificaciones que llegaron a su día, de una)
   bitacora-api dominio                      (de qué vive el cliente, con sus palabras, en markdown crudo; 404 si no está escrito)
   bitacora-api instrucciones                (cómo se corre el ciclo del encargo acá, en markdown crudo; 404 si no están cargadas)
         las dos imprimen el texto que su escribir-* vuelve a guardar igual · --json imprime el sobre {cuerpo, escritoEn, actualizado, url}
@@ -3470,7 +3472,7 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api abiertos <tipo> [prioridad]  (los que quedaron sin cerrar; el análisis y la decisión no tienen;
                                              el bug crítico va primero, y `abiertos bugs critico` deja solo esos;
                                              `abiertos planes algun-dia` y `abiertos bugs algun-dia`, lo que espera su momento en todas las áreas)
-        tipo = analisis | briefs | ideas | guiones | planes | bugs | gestiones | client-reports | decisiones | simulaciones | consultas | consultas-cliente | chequeos | objetivos
+        tipo = analisis | briefs | ideas | guiones | planes | bugs | gestiones | verificaciones | client-reports | decisiones | simulaciones | consultas | consultas-cliente | chequeos | objetivos
   bitacora-api simulaciones [estado]        (los experimentos del proyecto; `calificando` son los que esperan a la persona)
   bitacora-api chequeos [estado]            (lo que se aprueba MIRANDO; `abierto` espera los ojos de la persona)
   bitacora-api capturar [--reemplazar] <subarea> <archivo...> (sube las capturas y devuelve la ruta de cada una: la nombra el paso de un chequeo, y el texto de un punto la muestra con ![pie](/adjunto/<ruta>);
@@ -3566,6 +3568,12 @@ Escritura (el cuerpo JSON entra por stdin):
         `corregir planes <id>` {"bloqueadoPor":"<id del análisis>"}; las gestiones que ya existen se siguen leyendo, y `mover gestiones <id>`
         {"estado":"hecha","nota":"cómo se comprobó"} o {"estado":"descartada","nota":"por qué"} las cierran (sin nota, 400 cierreSinNota),
         {"estado":"pedida"} cuando el responsable la tiene; `corregir gestiones <id>` las corrige; cuentan en el avance del objetivo como un plan
+  bitacora-api verificacion <area>             {"titulo":"La primera lectura de la campaña nueva","queEs":"El costo por charla de cada anuncio a los siete días de prendida","desde":"2026-12-09","cuerpo":{"es":"# Qué se mira\n…\n\n# Cómo se mira\n…"}}
+        lo que se mira DESPUÉS de entregar, desde una fecha —la lectura de una campaña a los siete días, el retro semanal de las devoluciones—:
+        es del área de su tema y ningún objetivo la cuenta en su avance. `desde` es el día YYYY-MM-DD (UTC) desde el que se mira, obligatorio al abrirla;
+        `bitacora-api contexto | jq '.verificaciones'` trae las pendientes que llegaron a su día, la más vieja primero;
+        `mover verificaciones <id>` {"estado":"hecha","nota":"lo que se vio"} o {"estado":"descartada","nota":"por qué"} la cierran (sin nota, 400 cierreSinNota);
+        `corregir verificaciones <id>` {"desde":"2026-12-16"} corre la fecha
   bitacora-api a-gestion <plan-id>             (retirado el 2026-11-05: pasar un plan a gestión contesta 400 tipoRetirado; el plan que espera a una persona lleva su bloqueo)
   bitacora-api objetivo                        {"titulo":"…","queEs":"…","cuerpo":{"es":"# Qué se busca\n…\n\n# Por qué\n…\n\n# Cuándo está logrado\n…"},"areas":["<área>"],"dependeDe":["<id>"]}
         lo que varias piezas persiguen juntas: es del proyecto y nace sin lugar, `abierto`; sus tres secciones van sin código y en el techo de «Qué cambia»,
