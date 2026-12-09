@@ -2301,7 +2301,7 @@ pedido)
 # LAS ANOTACIONES: la pausa con `medio` —la ruta del audio o el video de la propuesta entera, la
 # grabación del guion— ubica cada parte en su segundo con `desde`. Fran anota un segundo de
 # cualquier medio que suena en la pausa —`medio`, la muestra de audio o video de una opción o de
-# una parte, el audio o el video del material— desde su página, y CREATOR registra las que Fran
+# una parte, el audio o el video del material, el video de una escena— desde su página, y CREATOR registra las que Fran
 # dicta en el chat:
 #   - `pausa <plan> <n> anotar <segundo> "<texto>" [--muestra <ruta>]` (sin `--muestra`, sobre
 #     `medio`) la suma mientras la pausa vive, y contesta la pausa con cada anotación y su `id`;
@@ -3753,7 +3753,7 @@ Escritura (el cuerpo JSON entra por stdin):
                                             (`medio` es una ruta del almacén de un audio o un video; `desde` sin `medio`, 400 desdeSinMedio; la página pone la grabación primero,
                                              con cada parte como una línea del guion que suena desde su segundo)
   bitacora-api pausa <plan-id> <n> anotar <segundo> "<texto>" [--muestra <ruta>]   (anota un segundo de un medio que suena en la pausa viva —`medio`, la muestra de audio o video
-                                             de una opción o de una parte, el audio o el video del material—; sin --muestra, sobre `medio`, y sin `medio`, 400 anotacionSinMedio;
+                                             de una opción o de una parte, el audio o el video del material, el video de una escena—; sin --muestra, sobre `medio`, y sin `medio`, 400 anotacionSinMedio;
                                              una ruta que no suena en la pausa, 400 anotacionAjena; CREATOR registra así lo que Fran dicta en el chat)
   bitacora-api pausa <plan-id> <n> desanotar <id>   (saca una anotación por su id, el que trae `anotaciones`; un id que no está, 400 anotacionInexistente;
                                              corregir el medio que una anotación anota contesta 400 anotacionHuerfana con sus ids: se desanotan antes)
@@ -3761,15 +3761,15 @@ Escritura (el cuerpo JSON entra por stdin):
                                              con anotaciones, la respuesta con `cambios` vale sin palabras: su nota dice cuántas lleva)
   La pausa de escenas (la pre-grabación: antes de gastar en video generativo, una tarjeta por escena; espera siempre a Fran, y en un objetivo creativo pasa antes por la curaduría de CREATOR):
   bitacora-api pausa <plan-id>              {"que":"<la pregunta>","clase":"escenas","etapa":"audiovisual","de":"<frente>","medio":"<ruta del audio aprobado>",
-                                             "escenas":[{"clave":"4","resumen":"<lo que se genera, una línea>","partida":{"imagen":"<ruta que contestó la subida>"},"fin":{"imagen":"<ruta>"},"desde":12.4,"hasta":16.8,
+                                             "escenas":[{"clave":"4","resumen":"<lo que se genera, una línea>","partida":{"imagen":"<ruta que contestó la subida>"},"fin":{"imagen":"<ruta>"},"video":"<ruta del clip, o la del medio>","desde":12.4,"hasta":16.8,
                                                          "dice":"<lo que dice la voz>","etiquetas":["Pizarrón","Solo en el alta"]},
                                                         {"clave":"K1","opcional":"4","resumen":"<la que reemplaza a la 4>","partida":{"texto":"<el cuadro contado>"},"fin":{"texto":"<adónde llega>"},"desde":12.4,"hasta":16.8,
                                                          "modelo":"Kling 3.0 Pro","proveedor":"Hedra","costo":{"desde":0.64,"hasta":1.31},"creditos":100,
                                                          "porque":"<por qué ese modelo>","recomienda":"<lo que recomienda quien produce>","etiquetas":["Extra"]}]}
-                                            (cada escena: `clave` única; `resumen` hasta 100 caracteres; `partida` y `fin` obligatorios, cada uno {"imagen"} o {"texto"}; `desde` y `hasta` sobre `medio`;
+                                            (cada escena: `clave` única; `resumen` hasta 100 caracteres; `partida` y `fin` obligatorios, cada uno {"imagen"} o {"texto"}; `video` el de la escena lograda —su clip entero, o el `medio` en el tramo `desde`–`hasta`—, sobre el que Fran anota en el segundo; `desde` y `hasta` sobre `medio`;
                                              `modelo` con `proveedor` y `costo` y/o `creditos` —sin modelo, la escena sale sin generar y no gasta—; `porque` y `recomienda` hasta 160; hasta 4 `etiquetas` de 28 caracteres;
                                              `opcional` con la clave de la escena que reemplaza: se genera solo si Fran la acepta. 400: formaSinClase, escenasSinEscenas, clavesRepetidas, cuadroVacio, escenaSinCosto,
-                                             costoSinModelo, opcionalAjena, desdeSinMedio, tramoAlReves, escenaLarga)
+                                             costoSinModelo, opcionalAjena, desdeSinMedio, tramoAlReves, videoQueNoSeMira, escenaLarga)
   bitacora-api pausa <plan-id> <n> escena <clave> acepta | rechaza "<porqué>" | borrar   (la respuesta de UNA escena, mientras la pausa vive y espera a Fran: acepta, rechaza con su porqué —sin él corta antes de mandar—,
                                              o borrar saca la respuesta; CREATOR registra así lo que Fran dicta en el chat. 400: escenaFueraDeLaPausa, escenaEnCuraduria, escenaInexistente, rechazoSinPorque)
                                             (la lectura trae cada escena con su `respuesta: {acepta, porque, fecha, autor}`: ahí quien produce lee qué generar; `cerrar ["<nota>"]` cierra con todas respondidas,
