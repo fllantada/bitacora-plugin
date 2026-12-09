@@ -2314,7 +2314,7 @@ pedido)
 # de la curaduría de CREATOR). La respuesta es POR ESCENA, mientras la pausa vive y espera a Fran:
 #   - `pausa <plan> <n> escena <clave> acepta` · `rechaza "<porqué>"` · `borrar` escribe la de esa
 #     escena (el rechazo sin porqué corta acá, antes de mandar), y contesta la pausa con cada respuesta;
-#   - `pausa <plan> <n> cerrar ["<nota>"]` cierra con todas respondidas: el veredicto sale de las
+#   - `pausa <plan> <n> cerrar ["<nota>"]` cierra con las rehechas respondidas: el veredicto sale de las
 #     escenas y la nota es opcional, sin ella la escribe la puerta.
 # Quien produce lee en `pausa <plan> <n>`, en cada escena, su `respuesta` —`acepta`, `porque`, `fecha`,
 # `autor`—: ahí sabe qué generar. Fran contesta en la página de la pausa; CREATOR registra con este
@@ -2334,7 +2334,7 @@ pausa)
   pausa <plan-id> <n> anotar <segundo> \"<texto>\" [--muestra <ruta>]   (anota un segundo de un medio que suena en la pausa viva; sin --muestra, su medio)
   pausa <plan-id> <n> desanotar <id>         (saca la anotación de ese id mientras la pausa vive)
   pausa <plan-id> <n> escena <clave> acepta|rechaza \"<porqué>\"|borrar   (responde una escena de la pausa de escenas viva; rechaza lleva su porqué; borrar saca la respuesta)
-  pausa <plan-id> <n> cerrar [\"<nota>\"]   (cierra la pausa de escenas con todas respondidas: el veredicto lo ponen las escenas, y sin nota la escribe la puerta)
+  pausa <plan-id> <n> cerrar [\"<nota>\"]   (cierra la pausa de escenas con las rehechas respondidas —la aprobada viaja sin respuesta—: el veredicto lo ponen las escenas, y sin nota la escribe la puerta)
   pausa <plan-id> <n> descartar [nota]       (de quien la abrió, cuando dejó de hacerle falta)" "$@"
   plan_pausa="$1"
   numero_pausa="${2:-}"
@@ -3768,11 +3768,12 @@ Escritura (el cuerpo JSON entra por stdin):
                                                          "porque":"<por qué ese modelo>","recomienda":"<lo que recomienda quien produce>","etiquetas":["Extra"]}]}
                                             (cada escena: `clave` única; `resumen` hasta 100 caracteres; `partida` y `fin` obligatorios, cada uno {"imagen"} o {"texto"}; `video` el de la escena lograda —su clip entero, o el `medio` en el tramo `desde`–`hasta`—, sobre el que Fran anota en el segundo; `desde` y `hasta` sobre `medio`;
                                              `modelo` con `proveedor` y `costo` y/o `creditos` —sin modelo, la escena sale sin generar y no gasta—; `porque` y `recomienda` hasta 160; hasta 4 `etiquetas` de 28 caracteres;
-                                             `opcional` con la clave de la escena que reemplaza: se genera solo si Fran la acepta. 400: formaSinClase, escenasSinEscenas, clavesRepetidas, cuadroVacio, escenaSinCosto,
-                                             costoSinModelo, opcionalAjena, desdeSinMedio, tramoAlReves, videoQueNoSeMira, escenaLarga)
+                                             `opcional` con la clave de la escena que reemplaza: se genera solo si Fran la acepta; `"aprobada":true` con su `video` en la que Fran ya aceptó en una pausa anterior del plan, que va en la tarjeta «Lo aprobado».
+                                             400: formaSinClase, escenasSinEscenas, clavesRepetidas, cuadroVacio, escenaSinCosto, costoSinModelo, opcionalAjena, desdeSinMedio, tramoAlReves, videoQueNoSeMira,
+                                             aprobadaSinVideo, aprobadaSinRespaldo, escenaLarga)
   bitacora-api pausa <plan-id> <n> escena <clave> acepta | rechaza "<porqué>" | borrar   (la respuesta de UNA escena, mientras la pausa vive y espera a Fran: acepta, rechaza con su porqué —sin él corta antes de mandar—,
                                              o borrar saca la respuesta; CREATOR registra así lo que Fran dicta en el chat. 400: escenaFueraDeLaPausa, escenaEnCuraduria, escenaInexistente, rechazoSinPorque)
-                                            (la lectura trae cada escena con su `respuesta: {acepta, porque, fecha, autor}`: ahí quien produce lee qué generar; `cerrar ["<nota>"]` cierra con todas respondidas,
+                                            (la lectura trae cada escena con su `respuesta: {acepta, porque, fecha, autor}`: ahí quien produce lee qué generar; `cerrar ["<nota>"]` cierra con las rehechas respondidas,
                                              400 escenasSinResponder; el veredicto sale de las escenas —`cambios` si se rechazó una propia sin una opcional aceptada en su lugar; rechazar una opcional deja su escena como estaba—,
                                              400 veredictoDeLasEscenas si se manda otro, y la nota es opcional: sin ella la escribe la puerta)
   La pausa de gasto (lo que pasaría un tope del presupuesto, pedido antes de pagarlo; espera siempre a Fran):
