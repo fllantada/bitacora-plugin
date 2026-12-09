@@ -3763,10 +3763,10 @@ Escritura (el cuerpo JSON entra por stdin):
   bitacora-api pausa <plan-id>              {"que":"<la pregunta>","clase":"escenas","etapa":"audiovisual","de":"<frente>","medio":"<ruta del audio aprobado>",
                                              "escenas":[{"clave":"4","resumen":"<lo que se genera, una línea>","partida":{"imagen":"<ruta que contestó la subida>"},"fin":{"imagen":"<ruta>"},"desde":12.4,"hasta":16.8,
                                                          "dice":"<lo que dice la voz>","etiquetas":["Pizarrón","Solo en el alta"]},
-                                                        {"clave":"K1","opcional":"4","resumen":"<la que reemplaza a la 4>","partida":{"texto":"<el cuadro contado>"},"desde":12.4,"hasta":16.8,
+                                                        {"clave":"K1","opcional":"4","resumen":"<la que reemplaza a la 4>","partida":{"texto":"<el cuadro contado>"},"fin":{"texto":"<adónde llega>"},"desde":12.4,"hasta":16.8,
                                                          "modelo":"Kling 3.0 Pro","proveedor":"Hedra","costo":{"desde":0.64,"hasta":1.31},"creditos":100,
                                                          "porque":"<por qué ese modelo>","recomienda":"<lo que recomienda quien produce>","etiquetas":["Extra"]}]}
-                                            (cada escena: `clave` única; `resumen` hasta 100 caracteres; `partida` y `fin` opcional, cada uno {"imagen"} o {"texto"}; `desde` y `hasta` sobre `medio`;
+                                            (cada escena: `clave` única; `resumen` hasta 100 caracteres; `partida` y `fin` obligatorios, cada uno {"imagen"} o {"texto"}; `desde` y `hasta` sobre `medio`;
                                              `modelo` con `proveedor` y `costo` y/o `creditos` —sin modelo, la escena sale sin generar y no gasta—; `porque` y `recomienda` hasta 160; hasta 4 `etiquetas` de 28 caracteres;
                                              `opcional` con la clave de la escena que reemplaza: se genera solo si Fran la acepta. 400: formaSinClase, escenasSinEscenas, clavesRepetidas, cuadroVacio, escenaSinCosto,
                                              costoSinModelo, opcionalAjena, desdeSinMedio, tramoAlReves, escenaLarga)
