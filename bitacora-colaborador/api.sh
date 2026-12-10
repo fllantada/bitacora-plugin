@@ -2298,6 +2298,10 @@ pedido)
 # preguntar —el motor de composición—: lleva `opciones` como la de elegir y espera siempre a
 # CREATOR, que la cierra con `delegar … --opcion <clave>`.
 #
+# EL GUION GRABADO: la pausa de etapa `guion` que le llega a Fran lleva su grabación —la voz de
+# ElevenLabs en `medio`, o en la de elegir la `muestra` de cada opción en audio o video—, y sin ella
+# abrirla, corregir su etapa, su medio o sus opciones, y presentarla contestan 400 `guionSinGrabacion`.
+#
 # LAS ANOTACIONES: la pausa con `medio` —la ruta del audio o el video de la propuesta entera, la
 # grabación del guion— ubica cada parte en su segundo con `desde`. Fran anota un segundo de
 # cualquier medio que suena en la pausa —`medio`, la muestra de audio o video de una opción o de
@@ -2332,7 +2336,7 @@ pausa)
   pausa <plan-id> <n> corregir   < {json con lo que cambia}   (corrige la pausa viva: su forma, sus opciones o partes, los avisos, el costo)
   pausa <plan-id> <n> responder \"<las palabras de Fran>\" [--opcion <clave>] [--cambios]   (la cierra con la respuesta de Fran; la de elegir nombra la opción elegida)
   pausa <plan-id> <n> delegar \"<la respuesta de CREATOR>\" [--opcion <clave>] [--cambios]   (la cierra CREATOR por delegación; la que espera a Fran contesta 400 pausaEsperaAFran)
-  pausa <plan-id> <n> presentar              (CREATOR presenta a Fran la pausa que curó: desde ahí lo espera a él; en una que no pide curaduría, 400 presentarSinCuraduria)
+  pausa <plan-id> <n> presentar              (CREATOR presenta a Fran la pausa que curó: desde ahí lo espera a él; en una que no pide curaduría, 400 presentarSinCuraduria; en una del guion sin su grabación, 400 guionSinGrabacion)
   pausa <plan-id> <n> devolver \"<qué corregir>\"   (CREATOR la devuelve a quien produce, con cambios, mientras la cura)
   pausa <plan-id> <n> anotar <segundo> \"<texto>\" [--muestra <ruta>]   (anota un segundo de un medio que suena en la pausa viva; sin --muestra, su medio)
   pausa <plan-id> <n> desanotar <id>         (saca la anotación de ese id mientras la pausa vive)
@@ -3731,7 +3735,7 @@ Escritura (el cuerpo JSON entra por stdin):
                                              "avisos":[{"encontro":"<lo que la revisión de CREATOR encontró contra el encargo>","resuelto":"<cómo quedó>"}],
                                              "costo":{"desde":2.35,"hasta":3.15}}
   La pausa de confirmar (la propuesta parte por parte: los planos de un gancho, las láminas de un carrusel, las portadas de cada formato):
-  bitacora-api pausa <plan-id>              {"que":"<la pregunta>","clase":"confirmar","etapa":"guion","de":"<frente>",
+  bitacora-api pausa <plan-id>              {"que":"<la pregunta>","clase":"confirmar","etapa":"hook","de":"<frente>",
                                              "partes":[{"muestra":"<ruta>","ve":"<lo que se ve, en una línea>","dice":"<lo que alguien dice>","quien":"Él","dura":1.6},
                                                        {"muestra":"<ruta>","ve":"…","formato":"9:16 · Reels"}]}
                                             (cada texto va como frase o por idioma, {"es":"…","en":"…"}; `avisos` y `costo` valen en cualquier pausa; opciones sin `elegir` o partes sin `confirmar`, 400 formaSinClase;
@@ -3744,7 +3748,8 @@ Escritura (el cuerpo JSON entra por stdin):
   bitacora-api pausa <plan-id> <n> delegar "<la respuesta de CREATOR>" [--opcion <clave>] [--cambios]  (la cierra CREATOR por delegación; la que espera a Fran contesta 400 pausaEsperaAFran)
   bitacora-api pausa <plan-id> <n> descartar [nota]   (de quien la abrió, cuando dejó de hacerle falta)
   La curaduría (en un objetivo creativo, la pausa que espera a Fran —fuera de la de gasto— nace en manos de CREATOR, con `curaduria: true`, y le llega a Fran recién presentada):
-  bitacora-api pausa <plan-id> <n> presentar          (CREATOR la presenta a Fran después de sumar sus avisos o corregirla: sella `presentadaAt`, la primera vez; en una que no pide curaduría, 400 presentarSinCuraduria)
+  bitacora-api pausa <plan-id> <n> presentar          (CREATOR la presenta a Fran después de sumar sus avisos o corregirla: sella `presentadaAt`, la primera vez; en una que no pide curaduría, 400 presentarSinCuraduria;
+                                             en una del guion sin su grabación, 400 guionSinGrabacion: se corrige con su `medio` y después se presenta)
   bitacora-api pausa <plan-id> <n> devolver "<qué corregir>"   (CREATOR la devuelve a quien produce: la cierra con `cambios` y la nota, y quien produce abre otra;
                                              mientras la cura, cerrarla de otra forma —con `ok`, o con la respuesta de Fran— contesta 400 curaduriaSinAprobar)
   La pausa de método (la decisión de cómo producir que la ley del clon manda preguntar, como el motor de composición; espera siempre a CREATOR):
@@ -3755,6 +3760,13 @@ Escritura (el cuerpo JSON entra por stdin):
                                              "partes":[{"desde":0,"quien":"Él","dice":"¿Tú no eres…?","ve":"él la reconoce"},{"desde":3.83,"quien":"Él","dice":"¿Me estás espiando?","ve":"…"}]}
                                             (`medio` es una ruta del almacén de un audio o un video; `desde` sin `medio`, 400 desdeSinMedio; la página pone la grabación primero,
                                              con cada parte como una línea del guion que suena desde su segundo)
+  El guion le llega a Fran GRABADO: la pausa de etapa `guion` que lo espera —fuera del objetivo creativo, o con el guion entre sus etapas, también en la curaduría— lleva la voz de ElevenLabs
+  subida con `capturar` y su ruta en `medio`, como la de arriba; para elegir entre versiones del guion, cada opción trae su `muestra` grabada, en audio o video:
+  bitacora-api pausa <plan-id>              {"que":"¿Con qué versión del guion sigo?","clase":"elegir","etapa":"guion","de":"<frente>",
+                                             "opciones":[{"clave":"A","nombre":"La voz pausada","es":"…","muestra":"<ruta del audio A>"},{"clave":"B","nombre":"La voz rápida","es":"…","muestra":"<ruta del audio B>"}]}
+                                            (sin su grabación, abrirla, corregir su etapa, su medio o sus opciones, y presentarla contestan 400 guionSinGrabacion, con el ejemplo;
+                                             la viva abierta sin ella se corrige con `pausa <plan-id> <n> corregir` y su `medio` —o las opciones con su `muestra`— y después se presenta;
+                                             la de gasto y la que CREATOR contesta en lo autónomo se arman como pide su clase)
   bitacora-api pausa <plan-id> <n> anotar <segundo> "<texto>" [--muestra <ruta>]   (anota un segundo de un medio que suena en la pausa viva —`medio`, la muestra de audio o video
                                              de una opción o de una parte, el audio o el video del material, el video de una escena—; sin --muestra, sobre `medio`, y sin `medio`, 400 anotacionSinMedio;
                                              una ruta que no suena en la pausa, 400 anotacionAjena; CREATOR registra así lo que Fran dicta en el chat)
