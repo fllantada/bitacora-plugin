@@ -200,7 +200,7 @@ colour:
 | **Decision** | a trade-off with its analysis: made, or open and waiting on whoever decides it | the whole frame, and its verdict or who decides it (`decide`) | abierta · decidida · aplicada · descartada — `resuelta`, the inherited one, reads as aplicada |
 | **Simulation** | the experiment before adopting a change: the session runs the arms, a person grades | its body, the hypothesis, the success criterion, two arms, the sample and the rubric | disenada · aprobada · corriendo · calificando · concluida · descartada |
 | **Consultation** · **Client Question** | something that holds something up: the OPEN decision, with who decides it —the person, the client or the session—; several gather in a BATCH the person answers in one go ON THE WEB, and the batch that is a client question gathers what the client decides (§The Consultation) | the batch, its title and its `queEs` —what it holds up and what happens with what is decided—; each decision, its whole frame and its `decide` | the batch's, read from its decisions: abierta · contestada · aplicada · descartada; the client's, por-preguntar · preguntada · respondida · aplicada · descartada |
-| **Visual Check** | what gets approved by LOOKING: the run of screens a session produced; the person approves each step ON THE WEB, comparing the before with the after | its `queEs`, the run it verifies, and its steps: each with the capture under judgement, how you get there, what to look at and the recommendation | abierto · contestado · aplicado · descartado |
+| **Visual Check** | what gets approved by LOOKING: the run of screens a session produced; the person accepts or rejects each screen ON THE WEB, with the before and the after in the same place | its `queEs` —one line for the owner—, the run it verifies, and its steps: each with its question, the capture under judgement, how you get there and its step of the run; the highlighted screen carries the session's doubt and the change it would make | abierto · contestado · aplicado · descartado |
 | **Verification** | what gets looked at AFTER delivery, from a date —a campaign read seven days after launch, a weekly retro, an account's first month—: no goal counts it, so none waits for it (§Verifications) | its body, with What we look at · How we look, and its `desde` (YYYY-MM-DD) | pendiente · hecha · descartada — closing it takes its `nota`: what was seen |
 | **Goal** | what several pieces pursue TOGETHER —the back end, the web and the app of one feature—: it belongs to the project and is born with no place; each plan, bug or analysis names it in its `objetivo` field, and its page lists what pursues it with the progress (§The Goal) | its body with three sections, no code and within the ceiling of «What changes»: What we're after, Why and When it's achieved | abierto · logrado · descartado — closing it takes its `nota`, and `logrado` takes no active plans: its pending plans are dropped with it |
 
@@ -1172,25 +1172,70 @@ and each one prints in a line which gesture is today's.
 
 **A branch that changes what the end user SEES needs the owner to approve what they see**,
 and that is not decided by reading. The consultation is the door for what is decided by
-reading; this is the door for what is decided with the eyes: an ordered **run of steps**,
-each one carrying the screen under judgement, how you get to it, and which run of the system
-that moment belongs to. The decision is the consultation's —accept with one click, reject
-saying what goes instead, or ask for more context—; what it adds is what makes an image
-judgeable.
+reading; this is the door for what is decided with the eyes: an ordered **run of steps**, one
+screen each, and every step carries the screen under judgement, **the question answered by
+looking at it**, how you get to it, and **the step of the system's run it shows**, which
+places it in its run. The person answers each screen with three buttons: **accept** —«this
+screen ships as it is»—, **reject** —«it does not ship like this», saying what does not work—
+or **ask for more context**.
 
 | Field of the step | What it is |
 |---|---|
 | `titulo` | the screen or the moment, in a few words |
+| `pregunta` | **what the person answers by looking at the screen**: one line written from the seat of the screen's user —«Is the whole subtitle readable?»—, up to 60 characters, which is what fits in two lines on the phone. **Mandatory on every screen that is born** |
+| `queCuenta` | **the detail, optional**: the user's situation and what changed for them, when the question alone does not seat the approver there (how to write it, below) |
+| `duda` | **only on the highlighted screen**: your real doubt about that screen, in one line in the session's voice, up to 80 characters. It is what highlights it |
+| `propuesta` | **only next to `duda`**: the change you would make, up to 120 characters. On a step without `duda` it is a 400 |
 | `despues` | **the capture under judgement**: the screen as it ends up with the change. Always there |
 | `antes` | that same screen on the base branch. **It arrives on its own when the step names its `pasoDelFlujo`** and that step of the run has a screen on its `dispositivo`: it is the current one, and the page says it comes from that step's saved screens. Correcting the step's `pasoDelFlujo`, `dispositivo` or `flujo` renews that «before» with the screen of what it names now. Otherwise it is **always there when the screen already existed**, also when the check approves what ships in a release: without it the page marks the screen «New screen». **Empty only when the step DEBUTS the screen**, which turns the question from «did it improve» into «is it right as it is» |
 | `origen` | the screen you come from, with the control you tap marked on it |
 | `gesto` | what you tapped to go from `origen` to `despues` — «tap Discount» |
 | `entrada` | **the direct address the screen opens at**, instead of `origen` and `gesto`: for the step you reach by its URL —a state prepared in the database, a page that opens on its own—, so it says how you really get there |
-| `queCuenta` | **what to look at, from the seat of the user who uses that screen**: their situation, what the screen shows them, what changed for them and the question the approver decides (how to write it, below) |
-| `propuesta` + `porque` | the session's recommendation and its reason, in one phrase |
 | `flujo` | the slug of the run that moment belongs to |
-| `pasoDelFlujo` | **the step of the run the screen shows**, by its id (`p1`, `p2`…, the ones `$API flujo <slug>` returns; the check's own steps are also called `p1…`, and this field names the run's). It goes with its `dispositivo`. With it, `antes` arrives on its own from that step's current screen, and the plan's sign-off makes the approved `despues` current. An id the run does not have is a 400 `pasoDelFlujoInexistente`, and without `dispositivo`, `pasoDelFlujoSinDispositivo` |
-| `dispositivo` | `escritorio` or `celular`: which device the captures come from, because it decides HOW the page compares them. **Always there with `pasoDelFlujo`**, since the run keeps one screen per device — side by side for phone captures, and for desktop ones stacked in the same place, with a Before and an After button to pick which one shows. The page infers it from the image when absent (landscape means desktop); **declare it when a desktop capture is full-page**, taller than wide, which would otherwise read as a phone |
+| `pasoDelFlujo` | **the step of the run the screen shows**, by its id (`p1`, `p2`…, the ones `$API flujo <slug>` returns; the check's own steps are also called `p1…`, and this field names the run's). **Mandatory on every screen that is born**, with its `dispositivo`: without it, 400 `sinPasoDelFlujo`. **When the run does not have that moment yet, `$API editar-flujo <slug>` adds it in its place** —the steps travel with the `id` that `flujo <slug>` returns, and the one that is born goes without it— and the response answers its id. With it, `antes` arrives on its own from that step's current screen, and the plan's sign-off makes the approved `despues` current. An id the run does not have is a 400 `pasoDelFlujoInexistente`, and without `dispositivo`, `pasoDelFlujoSinDispositivo` |
+| `dispositivo` | `escritorio` or `celular`: which device the captures come from, and which screen of the run it is. **Always there with `pasoDelFlujo`**, since the run keeps one screen per device. The page infers it from the image when absent (landscape means desktop); **declare it when a desktop capture is full-page**, taller than wide, which would otherwise read as a phone |
+| `propuesta` + `porque` on an earlier check | **a step without `pregunta` belongs to an earlier check**: its `propuesta` is the session's recommendation, with its reason in `porque`, and it is corrected with the fields it carries (below, the two forms) |
+
+**One screen, one question.** The question is what the person answers with their eyes on the
+capture, so it names what is seen from the user's side and is answered yes or no: «Do you see
+Continue with the keyboard open?», «Does the total read without scrolling?». `queCuenta`
+accompanies it when the approver needs seating in the user's place; the screen understood
+from its question alone goes without it.
+
+**The highlighted screen carries its doubt, and it is the exception.** Highlight only the
+screen where you have a real doubt —what you could not resolve without the person's eyes—,
+written in `duda` in one line, and add in `propuesta` the change you would make. **The owner
+answers the highlighted ones first and one by one, and the rest in one run** (the owner,
+2026-12-10: «normally I approve everything and sometimes I find something that does not fit;
+there I stop, leave feedback and reject, then I carry on»), so every extra highlighted screen
+breaks their run. The highlighted screen is answered with the same buttons: accept says it
+ships as it is seen, and reject says it goes with the change. The reason for the `propuesta`
+lives in the `duda`.
+
+**Accept and reject speak about the screen you see.** `acepta` says «this screen ships as
+it is», and the plan's sign-off makes its `despues` the current screen of its step of the
+run. `rechaza` says «it does not ship like this», with what does not work for the person as
+mandatory text: the sign-off keeps the previous screen, and what was rejected is work for
+the plan's next round, on the same branch. Asking for context returns the screen to the
+session, which recaptures it or rewrites it with what was missing.
+
+**Two forms, read from the data.** A step with `pregunta` is of the new form, and **everything
+that is born goes in it**. A step without `pregunta` belongs to an earlier check: its
+`propuesta` is the recommendation, with its `porque`, and accepting it with a text is a change
+request —the check's read gathers it in `cambiosPedidos` (`{"paso","texto"}`)— that the
+session does in the next round. **A stored step keeps its form**: one from an earlier check is
+corrected with the fields it carries, and the screen in the new form comes in as a new step,
+without `id`. The door checks what arrives, before merging it with what is stored, and gathers
+every rule that fails into ONE 400, with its `clave` —the first one's— and its `detalles`, also
+when a single rule fails:
+
+| Key | When |
+|---|---|
+| `sinPasoDelFlujo` | a screen is born without `pasoDelFlujo`: the message points to `flujo <slug>` for the ids and to `editar-flujo <slug>` when the moment is missing |
+| `pasoIncompleto` | a screen is born without `pregunta` —or without a title, without `despues`, or, from the second screen on, without how you get there—, with each lack named, at creation and in a patch |
+| `pasoDeOtraForma` | the patch brings `pregunta` or `duda` to a stored step from an earlier check |
+| `pasoConRecomendacion` | a step of the new form carries `propuesta` without `duda` —neither the one arriving nor the stored one— or carries `porque` |
+| `pasoLargo` | the `pregunta`, the `duda` or the `propuesta` pass their cap in some layer, with the field and its cap |
 
 **Captures go up first and the step names them by their path.** Each one enters through the
 attachments door —one upload per file, so a long check has no size ceiling— and `capturar`
@@ -1210,122 +1255,148 @@ you enter it with no previous gesture. The form is the one that exists: an origi
 gesture made up to pass the door tell the approver about a navigation the app does not
 have.
 
-**What to look at is written from the seat of the user who uses the screen.** Whoever
-approves judges the screen by putting themselves in that place, and `queCuenta` is what seats
-them there. It carries four parts, in this order:
+**The question and the detail are written from the seat of the user who uses the screen.**
+Whoever approves judges the screen by putting themselves in that place. The `pregunta` says
+what could be wrong from the user's side, with the texts and buttons as they appear on the
+screen; `queCuenta`, when it goes, says who that user is, what they came to do and what
+changed for them. «Slider», «card», «CTA» or a piece's internal name are words from the code.
 
-1. **The user's situation**: who they are, what they came to do and what happened before
-   they got here.
-2. **The screen, with what it says**: its texts and buttons as they appear. «Slider»,
-   «card», «CTA» or a piece's internal name are words from the code.
-3. **What changed for that user**, or what it solves for them if the screen is new.
-4. **The question the approver decides**: what could be wrong from the user's side. A bare
-   «check X» leaves them guessing what is being judged.
-
-**The capture's technical trail goes to the «Evidence» of the plan's report**: the PRs, the
-commits, the branch, the port, the paths, the device serial, the script or skill that
-captured and how the test account was set up — including the provenance line a project's
-capture skill produces. What every step shares, the device and the account, is said once in
-the check's `queEs`, and when a step was captured on a different device, that device goes in
-its `titulo`. **The test before uploading**: read it as the user looking over your shoulder;
-every word that needs the repo to be understood gets rewritten.
+**The check's `queEs` is one line for the owner**: what is looked at and what for, with the
+device when it matters to judge; a step captured on another device says so in its `titulo`.
+**The capture's technical trail goes to the «Evidence» of the plan's report**, which links the
+check in its line: the PRs, the commits, the branch, the port, the paths, the device serial,
+the script or skill that captured and how the test account was set up — including the
+provenance line a project's capture skill produces. **The test before uploading**: read it as
+the user looking over your shoulder; every word that needs the repo to be understood gets
+rewritten.
 
 Written from the code:
 
-> The slider and the shortcut grid with the single scale (PR #122, #125), and the «You
-> already have a 20% discount» warning because the 20 is already in the game. Check the
-> four-column grid and the red warning. Captured with scripts/capture-step.sh: Galaxy S21
-> (R58N12ABCDE), Metro on 8081 over the clone on master (66d7c1f).
+> `pregunta`: «Does the four-column grid and the 20% warning look right (PR #125)?»
 
 The same step, written from the user:
 
-> You are setting up a game that already has a 20% discount and went in to create a custom
-> prize. You pick the percentage with the bar or by tapping one below —the same ones Discount
-> offers—, and since the 20 is already in the game, it warns you in red «You already have a
-> 20% discount». Is it clear how to pick, and does the warning tell you what to do?
+> `pregunta`: «Is it clear how to pick the percentage?»
+> `queCuenta`: «You are setting up a game that already has a 20% discount and went in to
+> create a custom prize: you pick the percentage with the bar or by tapping one below, and
+> since the 20 is already in the game, it warns you in red «You already have a 20% discount».»
+
+**The check is born declaring the plan it reviews** (`plan`, the plan's id, at creation):
+that is what ties it to the PR it approves, and the door asks that plan to exist, to have
+asked for `visual: chequeo` and to be still unsigned (400 `chequeoSinPlan`, `planSinChequeo`
+or `planCerrado`). **A check is for the design decision that plan left open and that is taken
+only by looking, before shipping** (§The Plan, the `visual` table); what is already written,
+decided or outside is looked at with captures at the foot of its plan. The plan lists it in
+its access strip as «Check», its page links it from the request that opened it, and **the
+plan's sign-off closes it**: the answered one becomes `aplicado` and the one still open
+`descartado`, with the note «firmado sin mirar». The check's page says at the top which plan
+it reviews.
+
+**And the sign-off renews the screens of the runs**, because that is when the change ships.
+Each step with `pasoDelFlujo` approved as it was seen —the accepted one, and on an earlier
+check the one accepted with no text; or unanswered on a check already `aplicado` with the
+session's OK— copies its `despues` into the run's folder as that step's current screen, with
+the sign-off's date, the plan and the check it came from. The rejected one, the one that
+asked for context, the one accepted with a change request on an earlier check and a check
+closed «firmado sin mirar» leave the previous screen. The response of `$API firmar <plan-id>`
+names what it made current in `pantallas.vigentes`; in `pantallas.salteadas`, the one that
+did not make it, with its `porque` —`pasoInexistente`, `flujoCambiado` or `flujoInexistente`
+when the step or its run left or changed in between, and `sinArchivo` or `noSeCopio` when the
+«after» could not be read or copied—; and in `pantallas.repetidas`, the approved one of a
+screen that another, newer step of the same sign-off made current. When two approved steps
+show the same screen, the sign-off tries it from the newest to the oldest, and the earlier one
+goes through when the newer one's file fails. The one that changed step is recaptured with
+`capturar-paso`.
+
+Captures come from wherever the session works —Playwright on web, of the visible screen and
+at double density (`deviceScaleFactor: 2`) so the small print reads sharp at 100% in the
+viewer, the same URL against the base and against the branch's preview, which is where the
+`antes` comes from when the run's step has no screen yet; the device or the simulator on
+mobile, walking the run—; the type is indifferent to which of the two produced them.
+
+| Who | What they do | Through |
+|---|---|---|
+| The session | uploads the captures; opens the check with its steps; **verifies it before sending the link** —a subagent compares each pair: the before and the after are the same screen at the same size, what the step asks to approve is in sight, no defect shows, the captures come from committed code—, and whatever fails is recaptured through `pasos`; **corrects a step** while it is open; **recaptures** the one that asked for more context; **applies** it when it took what was approved and carried what was rejected to the next round, or when the person gave it the OK in the chat | the API: `capturar`, `chequeo`, `pasos`, `aplicar-chequeo` (with `--en-la-sesion "<their words>"` for the OK in the chat) |
+| The person | **accepts, rejects or asks for more context** on each screen, with the before and the after in the same place and «Before \| After» choosing which one shows; with the last decision the check moves to `contestado` by itself. Or gives the OK in the session's chat, which answers it whole | the web, on the check's page, or the session's chat |
 
 | Desk | What it is | Who moves it |
 |---|---|---|
-| `abierto` | waiting for the person's eyes — or for the session, when what is left undecided asked for more context | it is born here |
+| `abierto` | waiting for the person's eyes — or for the session, when what is left undecided asked for more context | it is born here, and returns here if the person sends a step back on one decided whole |
 | `contestado` | every step decided: the signal for the session | the server, with the last decision |
-| `aplicado` | the session took what was approved: rejections and requested changes become the next round of the plan, on the same branch | the session, with `aplicar-chequeo`; the session on an open one, with the OK the person gave it in the chat (`aplicar-chequeo <id> --en-la-sesion "<their words>"`, which keeps those words in the history); or the plan's sign-off on an answered one |
+| `aplicado` | the session took what was approved: rejections —and on an earlier check the requested changes— are the next round of the plan, on the same branch | the session, with `aplicar-chequeo`; the session on an open one, with the OK the person gave it in the chat (`aplicar-chequeo <id> --en-la-sesion "<their words>"`, which keeps those words in the history); or the plan's sign-off on an answered one |
 | `descartado` | it stopped applying, with its reason | the session, or the plan's sign-off on one still open, with the note «firmado sin mirar» |
 
 ```bash
 # 0. The place: the plan's own.
 PLACE="$($API -p <project> item planes <plan-id> | jq -r .hilo)"
 
+# 0b. The ids of the run's steps, with the current screen of each one in `capturas`.
+$API -p <project> flujo sign-up-wizard | jq '{pasos: [.pasos[] | {id, que}], capturas}'
+# The moment the run does not have is added in its place, and the response brings its id:
+# $API -p <project> editar-flujo sign-up-wizard <<< '{"pasos":[{"id":"p1","que":"…"},…,{"que":"the new moment"},…]}'
+
 # 1. The captures go up and return their path: that is what the step names them by.
-$API -p <project> capturar "$PLACE" step1-after.png step2-before.png step2-after.png
+$API -p <project> capturar "$PLACE" step1-after.png step2-before.png step2-after.png step3-after.png
 $API -p <project> capturar --reemplazar "$PLACE" step1-after.png   # a name already taken in the place returns 409 adjuntoTomado; the same capture redone goes up with --reemplazar
 # → {"step1-after.png":"<place>/step1-after.png", …}
 
-# 2. The check, with its run, the plan it reviews, and its steps. The first one names step p3
-#    of the run (`$API -p <project> flujo <run-slug>` lists each step with its id): its
-#    `antes` arrives on its own from p3's current screen on a phone.
+# 2. The check, with its run, the plan it reviews and its screens: each with its question and
+#    its step of the run, and the third highlighted with its doubt and the change you would make.
 $API -p <project> chequeo "$PLACE" <<'JSON'
-{"titulo":"The prizes step of the wizard, on a Galaxy S21",
- "queEs":"PR #212 rebuilds the prizes step of the sign-up wizard. Nine screens of the run, on an S21: what changed is the order of the fields and the summary at the foot.",
+{"titulo":"The prizes step of the sign-up wizard",
+ "queEs":"The sign-up with the prizes in another order and the total at the foot.",
  "plan":"<the id of the plan it reviews>",
- "flujos":["<run-slug>"],
+ "flujos":["sign-up-wizard"],
  "pasos":[
-   {"titulo":"The wizard, on the data step",
-    "queCuenta":"You are signing up your tour and just finished the data: from here you go on to prizes. The Continue button is now pinned to the foot, so you see it with the keyboard open. Can you find it without scrolling?",
+   {"titulo":"Data, with Continue pinned to the foot",
+    "pregunta":"Do you see Continue with the keyboard open?",
     "despues":"<place>/step1-after.png",
-    "pasoDelFlujo":"p3",
-    "dispositivo":"celular",
-    "propuesta":"Keep it pinned to the foot.",
-    "porque":"On an S21 the button fell below the fold with the keyboard open."},
-   {"titulo":"Prizes, with the new summary",
-    "queCuenta":"You picked your prizes and at the foot you see how many you have: the summary now adds them up. Does the total read well, with Continue in sight?",
-    "origen":"<place>/step1-after.png",
-    "gesto":"tap Continue",
-    "despues":"<place>/step2-after.png",
-    "antes":"<place>/step2-before.png",
-    "propuesta":"Keep the summary as it is.",
-    "porque":"The total reads in full and Continue stays in sight."}]}
+    "pasoDelFlujo":"p3","dispositivo":"celular"},
+   {"titulo":"Prizes, with the total at the foot",
+    "pregunta":"Does the total read without scrolling?",
+    "queCuenta":"You picked your prizes and at the foot you see how many you have: the summary now adds them up.",
+    "origen":"<place>/step1-after.png","gesto":"tap Continue",
+    "antes":"<place>/step2-before.png","despues":"<place>/step2-after.png",
+    "pasoDelFlujo":"p4","dispositivo":"celular"},
+   {"titulo":"The summary, with the sound button",
+    "pregunta":"Is the whole title readable?",
+    "duda":"The sound button covers the end of the title.",
+    "propuesta":"Move the sound button below the video.",
+    "entrada":"/signup/summary",
+    "despues":"<place>/step3-after.png",
+    "pasoDelFlujo":"p5","dispositivo":"celular"}]}
 JSON
 
-# 3. … the person approves step by step on the web; the check moves to «contestado» by itself …
-$API -p <project> visto <id>     # step by step: what was approved, what was rejected and with which comment
+# 3. … the person answers screen by screen on the web; the check moves to «contestado» by itself …
+$API -p <project> visto <id>     # screen by screen: what shipped as seen, what was rejected and with which comment
+# p2 is of the new form, so it is corrected with its question; a step from an earlier check,
+# with the fields it carries (`pregunta` or `duda` there is a 400 pasoDeOtraForma)
 $API -p <project> pasos <id> <<'JSON'
-{"pasos":[{"id":"p2","despues":"<place>/step2-recaptured.png","queCuenta":"…what was missing to see…"}]}
+{"pasos":[{"id":"p2","despues":"<place>/step2-recaptured.png","pregunta":"Does the total read with the keyboard open?"}]}
 JSON
-$API -p <project> aplicar-chequeo <id> "round 2 written in the plan · two screens rebuilt"
+# the recaptured screen goes back to the person; their request stays in `pedidos`
+$API -p <project> aplicar-chequeo <id> "round 2 written in the plan · the summary screen rebuilt"   # → aplicado
 
 # The person gave the OK in the session's chat: that answers the check, open or answered.
 $API -p <project> aplicar-chequeo <id> --en-la-sesion "go ahead, it looks right"   # → aplicado, with their words in the history
 # without the OK, an open one answers 400 sinContestar naming both ways out; an empty OK, okVacio
 ```
 
-**The check is born declaring the plan it reviews** (`plan`, the plan's id, at creation):
-that is what ties it to the PR it approves, and the door asks that plan to exist, to have
-asked for `visual: chequeo` and to be still unsigned. The plan lists it in its access strip
-as «Check», its page links it from the request that opened it, and signing off the plan
-closes it. **And the sign-off renews the screens of the runs**, because that is when the
-change ships: each step with `pasoDelFlujo` approved as it was seen —accepted with no text,
-or unanswered in a check already `aplicado` with the session's OK— copies its `despues` into
-the run's folder as that step's current screen, with the sign-off's date, the plan and the
-check it came from. A step accepted with a change request, a rejected one, one that asked
-for context and a check closed «firmado sin mirar» leave the previous screen. **Before sending the link, the session verifies it**: a subagent compares each
-pair —the before and the after are the same screen at the same size, what the step asks to
-approve is in sight, no defect shows, the captures come from committed code— and whatever
-fails is recaptured through `pasos`. **A step accepted with a text is a change request**:
-it is approved and asks for something more, the check's read gathers it in `cambiosPedidos`
-(`{"paso","texto"}`), and the session does it before applying.
-
 **When you open a check and not a consultation.** The check is for what is decided with the
 eyes: a screen, a component, a run of the app. The consultation is for what is decided by
 reading: a vocabulary, a key, a path between two. One plan can open both, and each goes
 through its own door.
 
-Captures come from wherever the session works —Playwright on web, of the visible screen and
-at double density (`deviceScaleFactor: 2`) so the small print reads sharp at 100% in the
-viewer; the device or the simulator on mobile—; the type is indifferent to which of the two
-produced them. The
-decision belongs to the person and enters through the web, same as the consultation: a step
-already decided is never rewritten, and the one that asked for more context is the
-deliberate exception, because recapturing it is how the request is answered.
+**The decision belongs to the person and enters through the web**, same as the consultation:
+`respuesta`, `respuestas` and the `contestado` desk answer 400 through the API, naming the
+web. A step the person already decided is never rewritten, and the one that asked for more
+context is the deliberate exception, because recapturing it is how the request is answered.
+And the page resolves what no hand-pasted markdown does: **the before and the after in the
+same place**, with «Before | After» choosing which one shows: going from one to the other
+shows the change with everything else still. Desktop captures go this way always, at the full
+width of the paper, and on the phone the phone captures go this way too (on a desktop browser
+they sit side by side). At the top, what was tapped to get there; and every capture opens in a
+viewer that puts it at 100%, because the detail being approved is in the smallest print.
 
 ## Manual steps — the type that was retired
 

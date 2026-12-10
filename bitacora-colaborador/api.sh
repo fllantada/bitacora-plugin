@@ -2106,23 +2106,24 @@ aplicar-cliente)
 #   1. `capturar <subarea> <archivo...>` sube las capturas y devuelve la RUTA de cada una.
 #      Nunca se escribe una ruta a mano: la puerta del chequeo verifica que cada captura
 #      nombrada exista como archivo de ese hilo, y contesta 400 con la que falta.
-#   2. `chequeo <subarea>` lo abre con sus pasos, cada uno con la pantalla que se juzga
-#      (`despues`), cómo se llega a ella desde el segundo paso (la dirección directa en
-#      `entrada`, o `origen` + `gesto`), la
-#      pantalla en la base cuando el paso cambia algo que ya existía (`antes` — vacía
-#      cuando estrena), qué mirar (`queCuenta`), la recomendación y su porqué. Y de qué
-#      RECORRIDO es cada pantalla: `flujos` arriba, o el `flujo` de cada paso. De qué
-#      DISPOSITIVO son las capturas (`dispositivo`: escritorio | celular) lo deduce la
-#      página de la imagen; se declara cuando la de escritorio es a página entera. El paso
-#      que nombra el paso de su flujo (`pasoDelFlujo`, con su `dispositivo`) recibe su
-#      `antes` solo, de la pantalla vigente de ese paso, y la firma del plan deja vigente
-#      su `despues` aprobado.
-#   3. La persona ACEPTA, RECHAZA o PIDE MÁS CONTEXTO cada paso EN LA WEB, comparando el
-#      antes con el después: lado a lado las de celular, y las de escritorio en el mismo
-#      lugar con los botones «Antes» y «Después». Con la última decisión el chequeo pasa
-#      solo a `contestado`.
-#   4. `visto <id>` trae lo que dijo de cada paso; los rechazos y los `cambiosPedidos` —lo
-#      aceptado con una línea escrita— son la ronda siguiente del plan, sobre la misma rama.
+#   2. `chequeo <subarea>` lo abre con sus pasos, una pantalla cada uno: la `pregunta` que la
+#      persona contesta mirándola —una línea escrita desde el usuario, hasta 60 caracteres—,
+#      el paso del flujo que muestra (`pasoDelFlujo` con su `dispositivo`, obligatorio en la
+#      pantalla que nace: su `antes` llega solo de la pantalla vigente de ese paso), la
+#      pantalla que se juzga (`despues`) y cómo se llega a ella desde el segundo paso (la
+#      dirección directa en `entrada`, o `origen` + `gesto`). `queCuenta` es el detalle,
+#      opcional. La pantalla con una duda de verdad la lleva en `duda`, y puede sumar en
+#      `propuesta` el cambio que haría: la `propuesta` va solo junto a la `duda`, y el
+#      `porque` no va. Y de qué RECORRIDO es cada pantalla: `flujos` arriba, o el `flujo` de
+#      cada paso. El momento que el flujo todavía no tiene lo suma `editar-flujo <slug>`.
+#   3. La persona ACEPTA, RECHAZA o PIDE MÁS CONTEXTO cada paso EN LA WEB, con el antes y el
+#      después en el mismo lugar y «Antes | Después» eligiendo cuál se ve. Aceptar dice «esta
+#      pantalla sale así», y la firma del plan deja su `despues` vigente en su paso del flujo;
+#      rechazar dice «así no sale», con lo que no le cierra, y la firma deja la pantalla
+#      anterior. Con la última decisión el chequeo pasa solo a `contestado`.
+#   4. `visto <id>` trae lo que dijo de cada paso; los rechazos son la ronda siguiente del
+#      plan, sobre la misma rama, y en el paso de un chequeo anterior —el que no tiene
+#      `pregunta`— también los `cambiosPedidos`, lo aceptado con una línea escrita.
 #      `aplicar-chequeo <id>` lo cierra, y firmar el plan que revisa también. El OK que la
 #      persona da en el chat de la sesión contesta el chequeo: `aplicar-chequeo <id>
 #      --en-la-sesion "<sus palabras>"` lo cierra aprobado, con esas palabras en su historia.
@@ -2148,21 +2149,26 @@ capturar)
       jq -c --arg a "$archivo" '{(($a | split("/") | last)): .ruta}'
   done | jq -s 'add // empty'
   ;;
-# Lo que la persona dijo de cada paso: aceptó o rechazó lo que vio, o pidió más contexto
-# (`decision: "pide-contexto"`, con qué le faltó en `comentario`). `pedidos` son los que ese
-# paso ya recibió y la sesión atendió recapturándolo. Cada paso trae el paso del flujo que
-# muestra (`pasoDelFlujo`) y la ruta de cada pantalla: el `antes` bajo `flujos/<slug>/` es la
-# vigente de ese paso, que llegó sola.
+# Lo que la persona dijo de cada paso: aceptó («sale así») o rechazó («así no sale», con lo
+# que no le cerró en `comentario`) lo que vio, o pidió más contexto (`decision:
+# "pide-contexto"`, con qué le faltó en `comentario`). `pedidos` son los que ese paso ya
+# recibió y la sesión atendió recapturándolo. Cada paso trae su `pregunta`, la `duda` y la
+# `propuesta` de la pantalla destacada, el paso del flujo que muestra (`pasoDelFlujo`) y la
+# ruta de cada pantalla: el `antes` bajo `flujos/<slug>/` es la vigente de ese paso, que llegó
+# sola. El paso de un chequeo anterior trae sin `pregunta` su `queCuenta`, su `propuesta` —la
+# recomendación— y su `porque`.
 visto)
   exige 1 "visto <id>" "$@"
-  leer "/api/items/chequeos/$(uri "$1")" | jq '{estado, hilo, titulo, flujos, respuestas, faltan, pidenContexto, cambiosPedidos: (.cambiosPedidos // []), pasos: [.pasos[] | {id, titulo, flujo, pasoDelFlujo, dispositivo, estrena, despues: .despues.ruta, antes: (.antes.ruta // null), origen: (.origen.ruta // null), entrada, gesto, queCuenta, recomendacion: .propuesta, porque, decision: (.respuesta.decision // null), comentario: (.respuesta.texto // null), por: (.respuesta.autor // null), pedidos: [(.pedidos // [])[] | .texto // ""]}]}'
+  leer "/api/items/chequeos/$(uri "$1")" | jq '{estado, hilo, titulo, flujos, respuestas, faltan, pidenContexto, cambiosPedidos: (.cambiosPedidos // []), pasos: [.pasos[] | {id, titulo, pregunta, duda, propuesta, queCuenta, porque, flujo, pasoDelFlujo, dispositivo, estrena, despues: .despues.ruta, antes: (.antes.ruta // null), origen: (.origen.ruta // null), entrada, gesto, decision: (.respuesta.decision // null), comentario: (.respuesta.texto // null), por: (.respuesta.autor // null), pedidos: [(.pedidos // [])[] | .texto // ""]}]}'
   ;;
 # Corregir o agregar pasos mientras el chequeo está abierto: por id el que se corrige, sin
-# id el que nace entero. Es cómo se atiende un pedido de contexto —el paso recapturado
-# vuelve a esperar a la persona— y cómo se arregla un chequeo mal armado sin abrir otro que
-# compita por la misma decisión. El paso ya decidido, 400.
+# id el que nace entero, en la forma nueva —su `pregunta` y su `pasoDelFlujo`—. El paso guardado
+# conserva su forma: el de un chequeo anterior se corrige con los campos que lleva, y sumarle
+# `pregunta` o `duda` es 400 `pasoDeOtraForma`. Es cómo se atiende un pedido de
+# contexto —el paso recapturado vuelve a esperar a la persona— y cómo se arregla un chequeo
+# mal armado sin abrir otro que compita por la misma decisión. El paso ya decidido, 400.
 pasos)
-  exige 1 "pasos <id>   < {\"pasos\":[{\"id\":\"p2\",\"despues\":\"<ruta>\",\"queCuenta\":\"…\"},{\"titulo\":\"…\",\"queCuenta\":\"…\",\"despues\":\"<ruta>\",\"origen\":\"<ruta>\",\"gesto\":\"…\",\"propuesta\":\"…\",\"porque\":\"…\"}]}   (con id se corrige; sin id nace entero, con la forma del paso de chequeo <subarea>)" "$@"
+  exige 1 "pasos <id>   < {\"pasos\":[{\"id\":\"p2\",\"despues\":\"<ruta>\"},{\"titulo\":\"…\",\"pregunta\":\"¿…?\",\"despues\":\"<ruta>\",\"origen\":\"<ruta>\",\"gesto\":\"…\",\"pasoDelFlujo\":\"p4\",\"dispositivo\":\"celular\"}]}   (con id se corrige con los campos de su forma; sin id nace entero, con la forma del paso de chequeo <subarea>)" "$@"
   vaciar_cola
   escribir PATCH "/api/items/chequeos/$(uri "$1")"
   ;;
@@ -3529,7 +3535,7 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api pedido <plan-id> <n>         (uno, con su vuelta: la nota, los adjuntos por su dirección, el chequeo)
   bitacora-api pausas                       (las pausas vivas, cruzando planes, cada una con a quién `espera` ahora: fran o creator, y `curaduria` mientras CREATOR la cura) · bitacora-api pausa <plan-id> <n>   (una, entera)
   bitacora-api gastos <plan-id>             (los gastos de un encargo de producción y la cuenta de su presupuesto)
-  bitacora-api visto <id>                   (lo que la persona dijo de cada paso del chequeo)
+  bitacora-api visto <id>                   (lo que la persona dijo de cada paso del chequeo, con su pregunta, su duda y su propuesta)
   bitacora-api resolver ideas <id> <n>      < {"resolucion":"…"}  (la firma de la persona sobre la propuesta n de una idea: con todas
                                              firmadas, la idea puede pasar a hecho con su nota — es la puerta del paso 0 creativo)
   bitacora-api campo-del-brief <id> <campo> < {"valor":"…","quien":"<tenant> · <sesión>"}  (contesta o corrige un campo del brief:
@@ -3538,8 +3544,9 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api firmar guiones <id>          < {"veredicto":"…","hooks":["a","perdida"]}  (la firma del guion, del dueño: una llave de
                                              colaborador contesta 403 `firmaDelDueno`; el veredicto con las variantes
                                              de hook que sí se producen; autor y fecha los pone el servidor, y el guion queda hecho y sellado)
-  bitacora-api pasos <id>                   < {"pasos":[{"id":"p2","despues":"<ruta>","queCuenta":"…"},{"titulo":"…","queCuenta":"…","despues":"<ruta>","origen":"<ruta>","gesto":"…","propuesta":"…","porque":"…"}]}
-                                            (con id se corrige ese paso; sin id nace entero, con la forma del paso de `chequeo <subarea>`)
+  bitacora-api pasos <id>                   < {"pasos":[{"id":"p2","despues":"<ruta>"},{"titulo":"…","pregunta":"¿…?","despues":"<ruta>","origen":"<ruta>","gesto":"…","pasoDelFlujo":"p4","dispositivo":"celular"}]}
+                                            (con id se corrige ese paso con los campos de su forma —el de un chequeo anterior, sin `pregunta`, con los que lleva;
+                                             sumarle `pregunta` o `duda` es 400 pasoDeOtraForma—; sin id nace entero, con la forma del paso de `chequeo <subarea>`)
   bitacora-api aplicar-chequeo <id> [nota]  (la sesión tomó lo aprobado: el chequeo cierra)
   bitacora-api aplicar-chequeo <id> --en-la-sesion "<sus palabras>" [nota]
                                             (la persona dio el OK en la sesión: el chequeo cierra aprobado, con sus palabras en la historia)
@@ -3685,21 +3692,26 @@ Escritura (el cuerpo JSON entra por stdin):
         abre la tanda vacía y contesta su id: cada decisión que se suma la nombra en "tanda":"<id>", y se contesta toda junta
         en su página; su escritorio sale del de sus decisiones
   bitacora-api chequeo <subarea>               {"titulo":"…","queEs":"qué cambió y qué se le pide al que aprueba","plan":"<id>","flujos":["<slug-del-recorrido>"],
-                                             "pasos":[{"titulo":"la pantalla o el momento","queCuenta":"qué mirar, desde el usuario que usa la pantalla",
+                                             "pasos":[{"titulo":"la pantalla o el momento","pregunta":"¿lo que se contesta mirando, desde el usuario? — hasta 60 caracteres",
+                                                       "queCuenta":"el detalle, opcional: la situación del usuario y qué cambió para él",
+                                                       "duda":"solo en la pantalla destacada: tu duda de verdad, en una línea — hasta 80",
+                                                       "propuesta":"solo junto a duda: el cambio que harías — hasta 120",
                                                        "despues":"<ruta de la captura como queda>","antes":"<ruta en la base — vacía cuando estrena>",
                                                        "origen":"<ruta de la pantalla desde la que se viene>","gesto":"qué se tocó para llegar acá",
                                                        "entrada":"<la dirección directa por la que se abre la pantalla — en lugar de origen y gesto>",
                                                        "flujo":"<slug — cuando el chequeo cruza más de un recorrido>",
-                                                       "pasoDelFlujo":"<id del paso del flujo que muestra la pantalla — p1, p2…, los de `flujo <slug>`>",
-                                                       "dispositivo":"escritorio | celular — va con pasoDelFlujo",
-                                                       "propuesta":"la recomendación","porque":"su porqué, en una frase"}]}
+                                                       "pasoDelFlujo":"<id del paso del flujo que muestra la pantalla — p1, p2…, los de `flujo <slug>`; obligatorio>",
+                                                       "dispositivo":"escritorio | celular — va con pasoDelFlujo"}]}
         lo que se aprueba MIRANDO: las capturas suben antes con `capturar` y el paso las nombra por su ruta, que la puerta verifica;
         desde el segundo paso va cómo se llega —`entrada`, o `origen` con su `gesto`—, y la persona aprueba cada uno EN LA WEB
-        comparando el antes con el después; aceptar con una línea escrita es un cambio pedido, que `visto` y `decidido` listan en `cambiosPedidos`;
+        con el antes y el después en el mismo lugar: aceptar dice «esta pantalla sale así» y rechazar «así no sale», con lo que no le cierra;
+        el momento que el flujo no tiene lo suma `editar-flujo <slug>`; sin `pasoDelFlujo`, 400 sinPasoDelFlujo; sin `pregunta`, pasoIncompleto; `pregunta` o `duda` en el parche de un paso de un chequeo anterior, pasoDeOtraForma;
+        `propuesta` sin `duda` o un `porque`, pasoConRecomendacion; un texto sobre su tope, pasoLargo;
+        en el paso de un chequeo anterior, sin `pregunta`, aceptar con una línea escrita es un cambio pedido, que `visto` y `decidido` listan en `cambiosPedidos`;
         "plan":"<id>" es obligatorio y dice qué plan revisa —el que declara `visual: chequeo`—: el plan lo lista en su tira, y firmar ese plan cierra el chequeo —el contestado pasa a `aplicado`,
         el abierto a `descartado` con «firmado sin mirar»—;
         el paso con `pasoDelFlujo` y sin `antes` lo recibe de la pantalla vigente de ese paso en su dispositivo (sin ella, estrena o trae el suyo),
-        y la firma del plan deja vigente en el flujo cada `despues` aprobado tal como se vio —el aceptado a secas, o el que cerró el OK de la sesión—
+        y la firma del plan deja vigente en el flujo cada `despues` aprobado tal como se vio —el aceptado, o el que cerró el OK de la sesión; en un chequeo anterior, el aceptado a secas—
   bitacora-api decidir <id> "<veredicto>"   → decidida: la sesión decide la consulta que es suya (`decide: sesion`)
   bitacora-api aplicar-decision <id> "<nota>"  → aplicada: la sesión hizo lo decidido; la abierta, 400
   bitacora-api aplicar <tanda> [nota]       → la tanda entera: cada decidida pasa a aplicada con la nota; con alguna abierta, 400
