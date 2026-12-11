@@ -96,8 +96,8 @@ registrar_mcp() {
 }
 
 # El MCP del dueño: el mismo servidor, autorizado por OAuth con la sesión de la web, que abre
-# todos sus proyectos, de lectura. Se registra como «bitacora», y volver a correrlo reemplaza
-# el registro anterior.
+# todos sus proyectos para leer y escribir. Se registra como «bitacora», y volver a correrlo
+# reemplaza el registro anterior.
 registrar_mcp_del_dueno() {
   local base="$1" nombre="bitacora"
   command -v claude >/dev/null 2>&1 || {
@@ -109,7 +109,7 @@ registrar_mcp_del_dueno() {
     echo "Claude Code no aceptó el registro de «${nombre}»." >&2
     return 1
   }
-  echo "Listo: Claude Code tiene el MCP «${nombre}», con todos tus proyectos y de lectura. En una sesión nueva, autorizalo con /mcp: se abre la pantalla de permiso con tu sesión de la web."
+  echo "Listo: Claude Code tiene el MCP «${nombre}», con todos tus proyectos para leer y escribir. En una sesión nueva, autorizalo con /mcp: se abre la pantalla de permiso con tu sesión de la web."
 }
 
 # --- el alta: canjear el código de la invitación por la llave -----------------
@@ -4228,7 +4228,7 @@ El MCP, para el agente de un compañero y para el del dueño:
                                              herramienta objetivos_abiertos sirve los objetivos abiertos con sus planes,
                                              bugs, gestiones y fuentes; `alta` lo vuelve a registrar al rotar la llave)
   bitacora-api mcp --dueno                   (registra en Claude Code el MCP «bitacora» del dueño, por OAuth: todos sus
-                                             proyectos, de lectura; se autoriza con /mcp desde la sesión)
+                                             proyectos, para leer y escribir; se autoriza con /mcp desde la sesión)
 USO
   exit 1
   ;;
