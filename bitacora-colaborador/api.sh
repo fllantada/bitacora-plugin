@@ -95,6 +95,23 @@ registrar_mcp() {
   echo "Listo: Claude Code tiene el MCP «${nombre}» con tu llave. En una sesión nueva, preguntale a tu agente en qué se está trabajando en «${proyecto}»."
 }
 
+# El MCP del dueño: el mismo servidor, autorizado por OAuth con la sesión de la web, que abre
+# todos sus proyectos, de lectura. Se registra como «bitacora», y volver a correrlo reemplaza
+# el registro anterior.
+registrar_mcp_del_dueno() {
+  local base="$1" nombre="bitacora"
+  command -v claude >/dev/null 2>&1 || {
+    echo "No encuentro el CLI de Claude Code (claude) en el PATH: el MCP se registra con él." >&2
+    return 1
+  }
+  claude mcp remove --scope user "$nombre" >/dev/null 2>&1 || true
+  claude mcp add --scope user --transport http "$nombre" "$base/api/mcp" >/dev/null || {
+    echo "Claude Code no aceptó el registro de «${nombre}»." >&2
+    return 1
+  }
+  echo "Listo: Claude Code tiene el MCP «${nombre}», con todos tus proyectos y de lectura. En una sesión nueva, autorizalo con /mcp: se abre la pantalla de permiso con tu sesión de la web."
+}
+
 # --- el alta: canjear el código de la invitación por la llave -----------------
 #
 # Corre antes de resolver proyecto y llave: quien se da de alta todavía no tiene
@@ -149,6 +166,17 @@ while true; do
   *) break ;;
   esac
 done
+
+# --- el MCP del dueño: todos sus proyectos, por OAuth --------------------------------
+#
+# Va antes de resolver el proyecto, como la bandeja: abre todos los del dueño, y el dueño lo
+# autoriza con `/mcp` desde la sesión de Claude Code.
+if [ "${1:-}" = "mcp" ] && [ "${2:-}" = "--dueno" ]; then
+  BASE="${BITACORA_URL:-$(valor_de url || true)}"
+  BASE="${BASE:-https://bitacora.dev-fran.com}"
+  registrar_mcp_del_dueno "$BASE"
+  exit $?
+fi
 
 # --- la bandeja: el ciclo del encargo en TODOS los proyectos de esta máquina ----------
 #
@@ -4195,10 +4223,12 @@ El alta y la renovación de la llave:
   bitacora-api alta <código>                 (canjea el código del email por la llave y la guarda)
   bitacora-api renovar                       (la llave vence sola: esto manda el código nuevo a tu email)
 
-El MCP del proyecto, para el agente de un compañero:
+El MCP, para el agente de un compañero y para el del dueño:
   bitacora-api mcp                           (registra en Claude Code el MCP «bitacora-<proyecto>» con tu llave: su
                                              herramienta objetivos_abiertos sirve los objetivos abiertos con sus planes,
                                              bugs, gestiones y fuentes; `alta` lo vuelve a registrar al rotar la llave)
+  bitacora-api mcp --dueno                   (registra en Claude Code el MCP «bitacora» del dueño, por OAuth: todos sus
+                                             proyectos, de lectura; se autoriza con /mcp desde la sesión)
 USO
   exit 1
   ;;
