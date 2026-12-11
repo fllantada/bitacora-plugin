@@ -847,13 +847,23 @@ title in bold and four labelled sub-bullets — `- **What was found and where**:
 the Alert keeps the title in view and folds the position and the evidence. Diagrams are written in `d2` and travel compiled, in
 `diagramas`: the plugin compiles them with the house drawing (`bitacora-diagramas <
 body.md`, from any project; `d2` installed is all it needs), which fails naming any block left uncompiled, and on delivery they
-add to the ones the item already has. **The door charges the same**: a diagram block
-without its drawing answers 400 naming it, and one written in another language answers 400
-with the rule — diagrams here are written in `d2`, which is the one the page tints with the
-house colors. That also covers the body you REWRITE: a drawing is paired by the hash of its
-block, so touching one line of the code leaves the previous SVG ownerless and the page
-starts serving the code. Recompile the whole body and send what the CLI prints in the same
-`PATCH`. Without that access, write the section as prose alone.
+add to the ones the item already has. **The door compiles a block that arrives without its
+drawing**, with `d2` in WebAssembly and the same house stroke: a block `d2` rejects answers
+400 `diagramaNoCompila` with `d2`'s error —its `line:column` counted from the block's first
+line, header directives included— and the block named, and one written in another language
+answers 400 `lenguajeDeDiagrama` with the rule — diagrams here are written in `d2`, which is
+the one the page tints with the house colours. The door compiles blocks of up to 20000
+characters, each within 10 seconds: one past the cap or the deadline answers the same
+`diagramaNoCompila` saying which, and is split into smaller drawings or compiled on your
+machine with `bitacora-diagramas` and sent in `diagramas`. Each request draws up to 60000
+characters across its blocks without a drawing, within 20 seconds for all of them and up to
+4 MB of SVG: a request past one answers the same `diagramaNoCompila` saying which and at what
+block, and is written in parts with the item's `PATCH` —each patch draws only the new blocks— or
+compiled on your machine with `bitacora-diagramas`. That also covers the body you
+REWRITE: a drawing is paired by the hash of its block, so touching one line of the code asks
+for a new drawing. Recompile the whole body and send what the CLI prints in the same `PATCH`,
+where it also warns when a drawing is wider than the paper; without `d2` installed, send the
+blocks as they are and the door draws them.
 
 **What it cost to build travels as data, in `consumo`.** One batch per round: each
 engine's tokens —input, output, cache read, cache write— with the price per million that

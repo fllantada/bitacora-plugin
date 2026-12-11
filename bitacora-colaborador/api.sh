@@ -3283,8 +3283,9 @@ seccion)
 # cambió ese mundo, una fuente que lo redefinió), el `plan` cuya firma fue el
 # hito cuando lo hubo, el `objetivo` logrado que la motivó cuando lo hubo —los dos juntos
 # valen; un id ajeno es 400 `planDesconocido` u `objetivoDesconocido`—, los `diagramas`
-# compilados con `bitacora-diagramas`, y `sinRefrescar` con cada fuente viva del área que
-# hoy no se puede traer al día y su porqué en una línea.
+# compilados con `bitacora-diagramas` —el bloque que viaja sin el suyo lo compila la puerta—,
+# y `sinRefrescar` con cada fuente viva del área que hoy no se puede traer al día y su porqué
+# en una línea.
 # El servidor pide antes las vivas del área al día (400 `fuentesSinRefrescar`, que dice cómo
 # se trae cada una; `sinRefrescarDeMas` si se declara una que no espera) y cobra el contrato
 # —cada sección en su techo y la foto entera en la suma (400 `seccionLarga` y `estadoLargo`,
@@ -3379,10 +3380,13 @@ review)
   # idioma sale del nombre del archivo (`<doc>.en.md`). Con --hallazgos viaja lo que la
   # review encontró como dato: cada resultado del plan de acción con su tipo, su número y su
   # suerte —el FIX además con su clase, su rule, su archivo y su peldaño—, y la puerta pide la
-  # suerte de cada FIX y cada ASK del documento. Los dibujos viajan solos: cada bloque d2 del
-  # documento y de su traducción se compila acá con el trazo de la casa (diagramas.mjs, al
-  # lado de este archivo), porque la puerta pide cada bloque con su dibujo. Con --commit queda en
-  # la ficha del documento el commit que revisó la última vuelta: la ronda siguiente revisa desde él.
+  # suerte de cada FIX y cada ASK del documento. Los dibujos viajan solos: en la máquina con `d2`,
+  # cada bloque d2 del documento y de su traducción se compila acá con el trazo de la casa
+  # (diagramas.mjs, al lado de este archivo), que avisa el error de d2 antes de subir; en la
+  # máquina sin `d2`, el documento sube con sus bloques y la puerta los compila con el mismo
+  # trazo, y su 400 `diagramaNoCompila` nombra el bloque que no compila. Con --commit queda en
+  # la ficha del documento el commit que revisó la última vuelta: la ronda siguiente revisa
+  # desde él.
   vaciar_cola
   if [ "$#" -ge 1 ] && [ -f "$1" ]; then
     archivo="$1"
@@ -3422,25 +3426,30 @@ review)
     }
     titulo_trad=""
     [ -z "$traduccion" ] || titulo_trad="$(grep -m1 '^# ' "$traduccion" | sed -E 's/^#[[:space:]]+//; s/^(Review|Revisión)[^:]*:[[:space:]]*//')"
-    # Los dibujos de la review, compilados con el trazo de la casa: el compilador vive al lado
-    # de este archivo en el plugin instalado, así que se lo busca siguiendo el shim.
+    # Los dibujos de la review, compilados con el trazo de la casa cuando la máquina tiene `d2`:
+    # el compilador vive al lado de este archivo en el plugin instalado, así que se lo busca
+    # siguiendo el shim. Sin `d2`, `diagramas` viaja vacío y la puerta dibuja cada bloque.
     dibujos="$(mktemp)"
     printf '[]' >"$dibujos"
     if grep -q '```d2' "$archivo" ${traduccion:+"$traduccion"}; then
-      real_sh="${BASH_SOURCE[0]}"
-      while [ -L "$real_sh" ]; do
-        enlace="$(readlink "$real_sh")"
-        case "$enlace" in /*) real_sh="$enlace" ;; *) real_sh="$(dirname "$real_sh")/$enlace" ;; esac
-      done
-      compilador="$(cd "$(dirname "$real_sh")" && pwd)/diagramas.mjs"
-      [ -f "$compilador" ] || { echo "La review trae dibujos d2 y este plugin no trae su compilador (${compilador})." >&2; rm -f "$dibujos"; exit 1; }
-      node "$compilador" --idioma "${escrito:-es}" <"$archivo" >"$dibujos.orig" || { rm -f "$dibujos" "$dibujos.orig"; exit 1; }
-      printf '[]' >"$dibujos.trad"
-      if [ -n "$traduccion" ]; then
-        node "$compilador" --idioma "$idioma_trad" <"$traduccion" >"$dibujos.trad" || { rm -f "$dibujos" "$dibujos.orig" "$dibujos.trad"; exit 1; }
+      if ! command -v d2 >/dev/null 2>&1; then
+        echo "Sin d2 en esta máquina: la puerta dibuja los bloques d2 de la review." >&2
+      else
+        real_sh="${BASH_SOURCE[0]}"
+        while [ -L "$real_sh" ]; do
+          enlace="$(readlink "$real_sh")"
+          case "$enlace" in /*) real_sh="$enlace" ;; *) real_sh="$(dirname "$real_sh")/$enlace" ;; esac
+        done
+        compilador="$(cd "$(dirname "$real_sh")" && pwd)/diagramas.mjs"
+        [ -f "$compilador" ] || { echo "La review trae dibujos d2 y este plugin no trae su compilador (${compilador})." >&2; rm -f "$dibujos"; exit 1; }
+        node "$compilador" --idioma "${escrito:-es}" <"$archivo" >"$dibujos.orig" || { rm -f "$dibujos" "$dibujos.orig"; exit 1; }
+        printf '[]' >"$dibujos.trad"
+        if [ -n "$traduccion" ]; then
+          node "$compilador" --idioma "$idioma_trad" <"$traduccion" >"$dibujos.trad" || { rm -f "$dibujos" "$dibujos.orig" "$dibujos.trad"; exit 1; }
+        fi
+        jq -s '.[0] + .[1]' "$dibujos.orig" "$dibujos.trad" >"$dibujos"
+        rm -f "$dibujos.orig" "$dibujos.trad"
       fi
-      jq -s '.[0] + .[1]' "$dibujos.orig" "$dibujos.trad" >"$dibujos"
-      rm -f "$dibujos.orig" "$dibujos.trad"
     fi
     cuerpo="$(jq -n --rawfile c "$archivo" --arg t "$titulo" --arg p "$pr" --argjson pub "$publicar" --arg e "$escrito" \
       --arg ti "$idioma_trad" --arg tt "$titulo_trad" --arg w "$contrasena" --arg k "$commit" \
@@ -3784,7 +3793,7 @@ Escritura (el cuerpo JSON entra por stdin):
   Los verbos de la consulta de antes —consultas, contestadas, respuestas, puntos, consulta, consulta-cliente, consultas-cliente,
   lo-que-contesto, preguntas, preguntada, aplicar-cliente— siguen respondiendo sobre la tanda y avisan en una línea el gesto de hoy.
   bitacora-api traducir-item <tipo> <id>    {"traduccion":{"idioma":"en","cuerpo":"…","hash":"…"},"diagramas":[…]}
-        los dibujos de la capa traducida van en diagramas, compilados con --idioma de esa capa; el bloque d2 sin su dibujo, 400
+        los dibujos de la capa traducida van en diagramas, compilados con --idioma de esa capa; el bloque d2 sin su dibujo lo compila la puerta, y el que no compila, 400 diagramaNoCompila
   bitacora-api ficha <tipo> <id> '{"review":"…"}'   suma esos campos a la ficha, que el servidor funde con la que tenía
   bitacora-api mover <tipo> <id>            {"estado":"hecho","nota":"cómo cerró"}
                                             · {"hilo":"el-que-corresponde"} lo muda de hilo (acepta el alias)
@@ -4170,7 +4179,8 @@ Escritura (el cuerpo JSON entra por stdin):
         · {"suerte":"aplicado","commit":"<sha>"} (el FIX que se hizo en la rama)
   bitacora-api review <archivo.md> --pr <owner/repo#n> [--titulo «…»] [--publicar [--contrasena <…>]] [--escrito-en <idioma>]
                                              (el documento de /review tal cual; --publicar lo pone afuera y contesta
-                                              publica.paraMandar: el enlace y su contraseña, lo que se manda)
+                                              publica.paraMandar: el enlace y su contraseña, lo que se manda;
+                                              sus bloques d2 se compilan acá con d2, y sin d2 en la máquina los dibuja la puerta)
   bitacora-api rato (dueño)                 {"tarea":"…","reloj":"1:30"}   (el banco de horas)
                                             · la fila entera: {"tareaEn":"la fila en inglés, la que se carga","epica":"<el nombre de su épica>",
                                               "jira":{"clave":"<clave del ticket>","url":"…"}} — las instrucciones del tenant dicen cuáles van siempre

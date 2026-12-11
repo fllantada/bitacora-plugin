@@ -12,7 +12,9 @@
  * Corre donde el binario existe, que es la máquina que escribe, desde cualquier proyecto:
  * el shim `bitacora-diagramas` lo expone, `bitacora-api review` lo corre sobre la review
  * antes de subirla, y el repo de la bitácora lo usa en `npm run diagramas`, `redibujar` y
- * `migrar`. El servidor solo sirve el SVG ya compilado.
+ * `migrar`. La puerta del servidor importa la preparación del bloque y el acabado del SVG
+ * (`prepararBloque`, `acabarSvg`, `TRAZO`, `LETRAS`) y compila en WebAssembly el bloque que
+ * llega sin su dibujo, con el mismo trazo.
  *
  *   bitacora-diagramas < cuerpo.md > diagramas.json
  *   bitacora-diagramas --idioma en < body.md
@@ -99,7 +101,7 @@ export function bloquesDeDiagrama(markdown) {
  * Los colores de acá son los que `d2` usa para medir y para el SVG suelto; la página los
  * reemplaza por sus tokens.
  */
-const PREAMBULO = `classes: {
+export const PREAMBULO = `classes: {
   entrada: { style: { fill: "#f8ecd9"; stroke: "#0b0b0c" } }
   salida: { style: { fill: "#daf3f0"; stroke: "#0b0b0c" } }
   carril: { style.font-size: 12
@@ -130,32 +132,48 @@ const CLASES_RAIZ = /^classes:\s*\{/m;
  * el destino no aparece y el dibujo «falla sin mensaje». Con `# pasos:` los tableros se
  * empaquetan en un solo SVG que avanza solo.
  */
-const TABLEROS_RAIZ = /^(steps|layers|scenarios)\s*:/m;
+export const TABLEROS_RAIZ = /^(steps|layers|scenarios)\s*:/m;
 
 /** Las directivas de cabecera: `# caption: …`, `# layout: elk` y `# pasos: 1400`. No llegan al compilador. */
 const DIRECTIVA = /^#[ \t]*(caption|layout|pasos):[ \t]*(.+?)[ \t]*$/i;
 const LAYOUTS = new Set(["dagre", "elk"]);
 
 /**
- * La letra de la página, cuando la máquina la tiene instalada; sin ella, `d2` usa la suya.
+ * El trazo de la casa: el modo boceto, el tema de tinta sobre papel y el margen justo.
+ *
+ * Es lo que `d2` recibe en cada compilación, la del binario (`--sketch --theme=1 --pad=8`) y
+ * la de la puerta en WebAssembly (`sketch`, `themeID`, `pad`).
+ */
+export const TRAZO = { boceto: true, tema: 1, margen: 8 };
+
+/**
+ * La letra de la página, una variante por cada letra que `d2` mide.
  *
  * La etiqueta de una flecha es la itálica de d2, y la hoja la pinta derecha en la letra de la
- * página: d2 la mide con esa misma letra (`--font-italic` apunta a la regular), así la
- * etiqueta ocupa lo que se midió y entra entera en el dibujo.
+ * página: d2 la mide con esa misma letra (la itálica apunta a la regular), así la etiqueta
+ * ocupa lo que se midió y entra entera en el dibujo.
+ *
+ * @type {readonly ["regular" | "italic" | "bold" | "semibold", string][]}
+ */
+export const LETRAS = [
+  ["regular", "Geist-Regular.ttf"],
+  ["italic", "Geist-Regular.ttf"],
+  ["bold", "Geist-Bold.ttf"],
+  ["semibold", "Geist-SemiBold.ttf"],
+];
+
+/**
+ * Las banderas `--font-*` del binario para cada Geist que está en `~/Library/Fonts`.
+ *
+ * La variante que falta queda con la letra de `d2`.
  *
  * @returns {string[]}
  */
 function banderasDeLetra() {
   const fuentes = path.join(os.homedir(), "Library", "Fonts");
-  const variantes = [
-    ["--font-regular", "Geist-Regular.ttf"],
-    ["--font-italic", "Geist-Regular.ttf"],
-    ["--font-bold", "Geist-Bold.ttf"],
-    ["--font-semibold", "Geist-SemiBold.ttf"],
-  ];
-  return variantes.flatMap(([bandera, archivo]) => {
+  return LETRAS.flatMap(([variante, archivo]) => {
     const ruta = path.join(fuentes, archivo);
-    return fs.existsSync(ruta) ? [bandera, ruta] : [];
+    return fs.existsSync(ruta) ? [`--font-${variante}`, ruta] : [];
   });
 }
 
@@ -163,9 +181,9 @@ function banderasDeLetra() {
  * Separa las directivas de cabecera del código que compila.
  *
  * @param {string} codigo
- * @returns {{ fuente: string; layout: string; pasos?: number }}
+ * @returns {{ fuente: string; layout: "dagre" | "elk"; pasos?: number }}
  */
-function separarDirectivas(codigo) {
+export function separarDirectivas(codigo) {
   const renglones = codigo.split("\n");
   let layout = "dagre";
   /** @type {number | undefined} */
@@ -187,17 +205,143 @@ function separarDirectivas(codigo) {
 }
 
 /**
- * Del error de `d2` queda lo que sirve para arreglar el bloque: sin progreso y sin la ruta temporal.
+ * El `renglón:columna` de un mensaje de `d2`, contado sobre el bloque tal como está en el cuerpo.
  *
- * @param {string} stderr
+ * `d2` cuenta sobre el código que compiló —con lo que `prepararBloque` le antepone y sin las
+ * directivas de cabecera—, y escribe la posición detrás del archivo: `index` en WebAssembly,
+ * `d.d2` en el binario. Restarle el corrimiento la lleva al renglón que quien escribe ve en su
+ * bloque; la que cae en lo antepuesto queda sin posición.
+ *
+ * @param {string} mensaje
+ * @param {number} corrimiento Los renglones que `prepararBloque` corrió el bloque.
  * @returns {string}
  */
-function errorLimpio(stderr) {
+export function alRenglonDelBloque(mensaje, corrimiento) {
+  return mensaje.replace(/(index|d\.d2):(\d+):(\d+):/g, (_, archivo, renglon, columna) => {
+    const propio = Number(renglon) - corrimiento;
+    return propio >= 1 ? `${archivo}:${propio}:${columna}:` : `${archivo}:`;
+  });
+}
+
+/**
+ * Deja del error del binario de `d2` lo que sirve para arreglar el bloque.
+ *
+ * Cada renglón sale sin el progreso ni la ruta temporal, y con el renglón del bloque
+ * (`alRenglonDelBloque`).
+ *
+ * @param {string} stderr
+ * @param {number} corrimiento Los renglones que `prepararBloque` corrió el bloque.
+ * @returns {string}
+ */
+function errorLimpio(stderr, corrimiento) {
   return stderr
     .split("\n")
     .filter((renglon) => renglon.trim() && !/^(info|success):/i.test(renglon.trim()))
-    .map((renglon) => renglon.replace(/(\.\.\/)*\/?[^\s:]*\/d\.d2:?/g, "").replace(/^err:\s*/i, "").trim())
+    .map((renglon) =>
+      alRenglonDelBloque(renglon, corrimiento)
+        .replace(/(\.\.\/)*\/?[^\s:]*\/d\.d2:?/g, "")
+        .replace(/^err:\s*/i, "")
+        .trim(),
+    )
     .join(" · ");
+}
+
+/**
+ * Prepara un bloque para `d2`: el código que compila, su layout, su ritmo y su corrimiento.
+ *
+ * El código lleva delante el fondo transparente y las clases de la casa cuando el bloque no
+ * declara los suyos. El `corrimiento` son los renglones que ese código tiene delante del
+ * bloque —lo antepuesto menos las directivas que salieron—, con los que `alRenglonDelBloque`
+ * devuelve el error al renglón del cuerpo.
+ *
+ * Es la parte pura de la compilación, la misma para el binario de la máquina que escribe y
+ * para la puerta del servidor, que compila en WebAssembly.
+ *
+ * @param {string} codigo El bloque tal como está en el cuerpo, directivas incluidas.
+ * @returns {{ fuente: string; layout: "dagre" | "elk"; corrimiento: number; pasos?: number }}
+ * @throws Error cuando el dibujo va por tableros sin su ritmo.
+ */
+export function prepararBloque(codigo) {
+  const { fuente, layout, pasos } = separarDirectivas(codigo);
+  if (TABLEROS_RAIZ.test(fuente) && !pasos) {
+    throw new Error(
+      "el dibujo por tableros (steps, layers, scenarios) viaja animado en un solo SVG: " +
+        "declará su ritmo con `# pasos: 1400` —los milisegundos entre tablero y tablero— en la cabecera del bloque",
+    );
+  }
+  const fondo = FONDO_RAIZ.test(fuente) ? "" : "style.fill: transparent\n";
+  const clases = CLASES_RAIZ.test(fuente) ? "" : PREAMBULO;
+  const antepuesto = clases + fondo;
+  const directivas = codigo.split("\n").length - fuente.split("\n").length;
+  return {
+    fuente: antepuesto + fuente,
+    layout,
+    corrimiento: antepuesto.split("\n").length - 1 - directivas,
+    ...(pasos ? { pasos } : {}),
+  };
+}
+
+/**
+ * El elemento entero que lleva un `id`, del `<` de su apertura al cierre de su etiqueta.
+ *
+ * @param {string} svg
+ * @param {string} id
+ * @returns {string | null}
+ */
+function elementoConId(svg, id) {
+  const literal = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const apertura = new RegExp(`<([a-zA-Z]+)\\b[^>]*?\\sid="${literal}"[^>]*?(/?)>`).exec(svg);
+  if (!apertura) return null;
+  const [entera, etiqueta, cerrada] = apertura;
+  if (cerrada) return entera;
+  const etiquetas = new RegExp(`<(/?)${etiqueta}\\b[^>]*?(/?)>`, "g");
+  etiquetas.lastIndex = apertura.index + entera.length;
+  let profundidad = 1;
+  for (let otra = etiquetas.exec(svg); otra; otra = etiquetas.exec(svg)) {
+    if (otra[1]) profundidad--;
+    else if (!otra[2]) profundidad++;
+    if (profundidad === 0) return svg.slice(apertura.index, otra.index + otra[0].length);
+  }
+  return null;
+}
+
+/**
+ * Cada `<use>` del dibujo, reemplazado por la forma que nombra.
+ *
+ * El dibujo animado de `d2` guarda una sola vez la caja o la flecha que se repite entre
+ * tableros, en `<defs>`, y la pone en cada tablero con un `<use>`. Lo que un `<use>` clona
+ * queda fuera del alcance de las hojas de estilo —las clases de `d2` y «el boceto» de la
+ * casa—, así que esa caja sale con el relleno negro por defecto. Con la forma escrita en su
+ * lugar, dentro de un `<g>` que lleva los atributos del `<use>` (su clase, su `transform`,
+ * su máscara), cada tablero la pinta como a las demás. Los `<use>` de adentro de `<defs>`,
+ * como la trama del boceto, quedan como están.
+ *
+ * @param {string} svg
+ * @returns {string}
+ */
+function sinReusos(svg) {
+  const definiciones = [...svg.matchAll(/<defs\b[\s\S]*?<\/defs>/g)].map((d) => [d.index, d.index + d[0].length]);
+  const adentroDeDefs = (/** @type {number} */ indice) => definiciones.some(([desde, hasta]) => indice >= desde && indice < hasta);
+  return svg.replace(/<use href="#([^"]+)" xlink:href="#\1"([^>]*?)\s*\/>/g, (uso, id, atributos, indice) => {
+    if (adentroDeDefs(indice)) return uso;
+    const elemento = elementoConId(svg, id)?.replace(` id="${id}"`, "");
+    if (!elemento) return uso;
+    return atributos.trim() ? `<g ${atributos.trim()}>${elemento}</g>` : elemento;
+  });
+}
+
+/**
+ * El acabado del SVG que `d2` devolvió: el `<svg>` solo, con cada forma escrita en su lugar
+ * (`sinReusos`) y la marca con la que la hoja reconoce el trazo de la casa (`data-boceto`).
+ *
+ * @param {string} salida
+ * @returns {string}
+ * @throws Error cuando la salida no trae SVG.
+ */
+export function acabarSvg(salida) {
+  const svg = salida.match(/<svg[\s\S]*<\/svg>/)?.[0];
+  if (!svg) throw new Error("d2 no devolvió SVG");
+  return sinReusos(svg).replace("<svg", '<svg data-boceto=""');
 }
 
 /**
@@ -207,28 +351,20 @@ function errorLimpio(stderr) {
  * @returns {string}
  */
 function compilarBloque(codigo) {
-  const { fuente, layout, pasos } = separarDirectivas(codigo);
-  if (TABLEROS_RAIZ.test(fuente) && !pasos) {
-    throw new Error(
-      "el dibujo por tableros (steps, layers, scenarios) viaja animado en un solo SVG: " +
-        "declará su ritmo con `# pasos: 1400` —los milisegundos entre tablero y tablero— en la cabecera del bloque",
-    );
-  }
-  const conFondo = FONDO_RAIZ.test(fuente) ? fuente : `style.fill: transparent\n${fuente}`;
-  const conClases = CLASES_RAIZ.test(conFondo) ? conFondo : PREAMBULO + conFondo;
+  const { fuente, layout, pasos, corrimiento } = prepararBloque(codigo);
 
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "bitacora-d2-"));
   try {
     const origen = path.join(carpeta, "d.d2");
     const destino = path.join(carpeta, "d.svg");
-    fs.writeFileSync(origen, conClases, "utf8");
+    fs.writeFileSync(origen, fuente, "utf8");
     const corrida = spawnSync(
       "d2",
       [
-        "--sketch",
-        "--theme=1",
+        ...(TRAZO.boceto ? ["--sketch"] : []),
+        `--theme=${TRAZO.tema}`,
         `--layout=${layout}`,
-        "--pad=8",
+        `--pad=${TRAZO.margen}`,
         ...(pasos ? [`--animate-interval=${pasos}`] : []),
         ...banderasDeLetra(),
         origen,
@@ -237,12 +373,9 @@ function compilarBloque(codigo) {
       { encoding: "utf8" },
     );
     if (corrida.status !== 0 || !fs.existsSync(destino)) {
-      throw new Error(errorLimpio(corrida.stderr ?? "") || "d2 falló sin mensaje");
+      throw new Error(errorLimpio(corrida.stderr ?? "", corrimiento) || "d2 falló sin mensaje");
     }
-    const svg = fs.readFileSync(destino, "utf8").match(/<svg[\s\S]*<\/svg>/)?.[0];
-    if (!svg) throw new Error("d2 no devolvió SVG");
-    /** La marca con la que la hoja reconoce el trazo de la casa. */
-    return svg.replace("<svg", '<svg data-boceto=""');
+    return acabarSvg(fs.readFileSync(destino, "utf8"));
   } finally {
     fs.rmSync(carpeta, { recursive: true, force: true });
   }
@@ -334,7 +467,20 @@ function main() {
   console.error(`diagramas compilados: ${diagramas.length}`);
 }
 
-/** Corre como comando cuando se lo llama directo —o por el shim—, y como módulo cuando se lo importa. */
-const esteArchivo = fs.realpathSync(fileURLToPath(import.meta.url));
-const llamado = process.argv[1] ? fs.realpathSync(path.resolve(process.argv[1])) : "";
-if (esteArchivo === llamado) main();
+/**
+ * Dice si el archivo corre como comando: llamado directo o por el shim.
+ *
+ * Importado —por un script del repo o por la puerta del servidor, donde viaja empaquetado y su
+ * ruta de origen puede faltar en el disco— contesta `false` y el archivo queda como módulo.
+ *
+ * @returns {boolean}
+ */
+function esElComando() {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(path.resolve(process.argv[1]));
+  } catch {
+    return false;
+  }
+}
+if (esElComando()) main();
