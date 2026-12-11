@@ -1591,8 +1591,9 @@ ficha)
 # es el encargo de una pieza de contenido: ocho secciones (Qué cambia · Fuente · Tarea · El
 # plan en origen · La marca · Restricciones · Lo aprobado · Destino), sin visual, y su reporte de siete
 # (Hecho · Cómo quedó · Dónde vive · Gasto · Decisiones sobre la marcha · Fricciones · Para
-# decidir) con ficha.entregable. Firmar a hecho cierra el chequeo
-# que declara el plan: el contestado pasa a aplicado, el abierto a descartado.
+# decidir) con ficha.entregable. Firmar a hecho espera al chequeo abierto del plan (400
+# firmaEsperaElChequeo) y cierra los que lo declaran: el contestado pasa a aplicado, y el
+# abierto a descartado solo con el OK de `firmar --sin-chequeo`.
 # Un 400 nombra todo lo que falta de una vez, con lo que cada sección afirma.
 # La nota va también a `ficha.destino`: las listas —en-curso, bandeja— sirven la ficha y
 # no la historia, y quién tiene un plan se pregunta desde una lista.
@@ -1919,10 +1920,21 @@ firmar)
     vaciar_cola
     escribir PATCH "/api/items/guiones/$(uri "$2")/firma"
   else
-    exige 1 "firmar <id> [nota: la PR mergeada] · firmar guiones <id>   < {\"veredicto\":\"…\",\"hooks\":[…]}" "$@"
+    # La firma del plan espera a su chequeo abierto (400 firmaEsperaElChequeo); con el OK
+    # de la persona en el chat para firmar sin él, `--sin-chequeo "<sus palabras>"` la saltea.
+    exige 1 "firmar <id> [--sin-chequeo \"<sus palabras>\"] [nota: la PR mergeada] · firmar guiones <id>   < {\"veredicto\":\"…\",\"hooks\":[…]}" "$@"
+    id_firma="$1"
+    shift
+    ok_firma=()
+    if [ "${1:-}" = "--sin-chequeo" ]; then
+      exige 2 'firmar <id> --sin-chequeo "<sus palabras>" [nota]' "$@"
+      ok_firma=(--arg ok "$2")
+      shift 2
+    fi
     vaciar_cola
-    jq -cn --arg n "${2:-}" '{estado:"hecho"} + (if $n == "" then {} else {nota:$n} end)' |
-      escribir PATCH "/api/items/planes/$(uri "$1")"
+    jq -cn --arg n "${1:-}" ${ok_firma[@]+"${ok_firma[@]}"} \
+      '{estado:"hecho"} + (if $n == "" then {} else {nota:$n} end) + (if $ARGS.named.ok == null then {} else {okSinChequeo:$ARGS.named.ok} end)' |
+      escribir PATCH "/api/items/planes/$(uri "$id_firma")"
   fi
   ;;
 devolver)
@@ -2125,10 +2137,19 @@ aplicar-cliente)
 #      «así no sale», con lo que no le cierra, y la firma deja la pantalla anterior. Con la última decisión el chequeo pasa solo a `contestado`.
 #   4. `visto <id>` trae lo que dijo de cada paso; los rechazos son la ronda siguiente del
 #      plan, sobre la misma rama, y en el paso de un chequeo anterior —el que no tiene
-#      `contexto`— también los `cambiosPedidos`, lo aceptado con una línea escrita.
-#      `aplicar-chequeo <id>` lo cierra, y firmar el plan que revisa también. El OK que la
-#      persona da en el chat de la sesión contesta el chequeo: `aplicar-chequeo <id>
-#      --en-la-sesion "<sus palabras>"` lo cierra aprobado, con esas palabras en su historia.
+#      `contexto`— también los `cambiosPedidos`, lo aceptado con una línea escrita. Lo
+#      rechazado vuelve en el mismo chequeo: `pasos <id>` nombra la recaptura del paso —con un
+#      nombre de archivo nuevo—, suma pantallas y retira las que sobran, con el chequeo abierto
+#      o contestado.
+#      `aplicar-chequeo <id>` lo cierra, y la firma del plan que revisa pasa el contestado a
+#      `aplicado`. El OK que la persona da en el chat de la sesión contesta el chequeo:
+#      `aplicar-chequeo <id> --en-la-sesion "<sus palabras>"` lo cierra aprobado, con esas
+#      palabras en su historia.
+#   5. La firma del plan que publica ESPERA a su chequeo: con uno abierto, o sin ninguno,
+#      `firmar` contesta 400 firmaEsperaElChequeo con cada abierto y su enlace. Salen la
+#      respuesta de la persona, su OK en el chat con `aplicar-chequeo --en-la-sesion`, o su
+#      OK para firmar sin mirarlo: `firmar <plan> --sin-chequeo "<sus palabras>"` firma y
+#      cierra el abierto como «firmado sin mirar» con esas palabras.
 #
 # Las capturas de web se toman con Playwright y las de mobile del device o del simulador:
 # de dónde salen es de la sesión, y el tipo es indiferente a eso.
@@ -2137,7 +2158,8 @@ chequeos) leer "/api/items/chequeos${1:+?estado=$(uri "${1:-}")}" ;;
 # Sube capturas al hilo y devuelve la ruta de cada una, que es con lo que el paso la nombra.
 capturar)
   # Un nombre que ya existe en la sub-área contesta 409: el paso o la nota que lo nombra
-  # mostraría el archivo nuevo. `--reemplazar` es la misma captura rehecha.
+  # mostraría el archivo nuevo. `--reemplazar` es la misma captura rehecha de una pantalla que
+  # nadie contestó; la contestada se recaptura con un nombre nuevo, que el parche de `pasos` nombra.
   reemplazar_captura=()
   [ "${1:-}" = "--reemplazar" ] && { reemplazar_captura=("reemplazar=1"); shift; }
   exige 2 "capturar [--reemplazar] <subarea> <archivo...>   (devuelve {archivo: ruta} para nombrarlas en los pasos; un nombre tomado en la sub-área contesta 409)" "$@"
@@ -2153,24 +2175,32 @@ capturar)
   ;;
 # Lo que la persona dijo de cada paso: aceptó («sale así») o rechazó («así no sale», con lo
 # que no le cerró en `comentario`) lo que vio, o pidió más contexto (`decision:
-# "pide-contexto"`, con qué le faltó en `comentario`). `pedidos` son los que ese paso ya
-# recibió y la sesión atendió recapturándolo. Cada paso trae su `contexto`, la `duda` y la
+# "pide-contexto"`, con qué le faltó en `comentario`). `pedidos` es lo que ya dijo de ese paso y
+# la sesión atendió recapturándolo, cada uno con su `decision` y su `comentario`. `retirado` es
+# la fecha en que la sesión lo sacó de la página: sigue guardado, y queda fuera de las cuentas.
+# Cada paso trae su `contexto`, la `duda` y la
 # `propuesta` de la pantalla destacada, el paso del flujo que muestra (`pasoDelFlujo`) y la
 # ruta de cada pantalla: el `antes` bajo `flujos/<slug>/` es la vigente de ese paso, que llegó
 # sola. El paso de un chequeo anterior trae sin `contexto` su `queCuenta`, su `propuesta` —la
-# recomendación— y su `porque`.
+# recomendación— y su `porque`. Cada paso y cada cambio pedido traen el `plan` que cambió la
+# pantalla, `{id, titulo, enlace}`: el suyo, o el del chequeo; cada rechazo vuelve a ese plan.
 visto)
   exige 1 "visto <id>" "$@"
-  leer "/api/items/chequeos/$(uri "$1")" | jq '{estado, hilo, titulo, flujos, respuestas, faltan, pidenContexto, cambiosPedidos: (.cambiosPedidos // []), pasos: [.pasos[] | {id, titulo, contexto, duda, propuesta, queCuenta, porque, flujo, pasoDelFlujo, dispositivo, estrena, despues: .despues.ruta, antes: (.antes.ruta // null), origen: (.origen.ruta // null), entrada, gesto, decision: (.respuesta.decision // null), comentario: (.respuesta.texto // null), por: (.respuesta.autor // null), pedidos: [(.pedidos // [])[] | .texto // ""]}]}'
+  leer "/api/items/chequeos/$(uri "$1")" | jq '{estado, hilo, titulo, flujos, respuestas, faltan, pidenContexto, cambiosPedidos: (.cambiosPedidos // []), pasos: [.pasos[] | {id, titulo, contexto, duda, propuesta, queCuenta, porque, flujo, pasoDelFlujo, dispositivo, plan, estrena, despues: .despues.ruta, antes: (.antes.ruta // null), origen: (.origen.ruta // null), entrada, gesto, decision: (.respuesta.decision // null), comentario: (.respuesta.texto // null), por: (.respuesta.autor // null), retirado: (.retirado // null), pedidos: [(.pedidos // [])[] | {decision, comentario: (.texto // null)}]}]}'
   ;;
-# Corregir o agregar pasos mientras el chequeo está abierto: por id el que se corrige, sin
-# id el que nace entero, en la forma nueva —su `contexto` y su `pasoDelFlujo`—. El paso guardado
-# conserva su forma: el de un chequeo anterior se corrige con los campos que lleva, y sumarle
-# `contexto` o `duda` es 400 `pasoDeOtraForma`. Es cómo se atiende un pedido de
-# contexto —el paso recapturado vuelve a esperar a la persona— y cómo se arregla un chequeo
-# mal armado sin abrir otro que compita por la misma decisión. El paso ya decidido, 400.
+# Sumar, corregir y retirar pasos mientras el chequeo está abierto o contestado: por id el que
+# se corrige, sin id el que nace entero, en la forma nueva —su `contexto` y su `pasoDelFlujo`—,
+# y `{"id":"p7","retirar":true}` el que sale de la página, guardado con lo que tenía (sin id,
+# 400 `retirarSinId`). La corrección que nombra una captura o el lugar de la pantalla
+# (`despues`, `antes`, `origen`, `flujo`, `pasoDelFlujo`, `dispositivo`) la reabre: su respuesta
+# pasa a `pedidos` y vuelve a esperar a la persona; la que trae solo texto o el `plan` conserva
+# la respuesta, y `"duda":""` le quita la duda a una destacada. El chequeo contestado vuelve a
+# abierto cuando aparece una pantalla sin respuesta. El paso guardado conserva su forma: el de
+# un chequeo anterior se corrige con los campos que lleva, y sumarle `contexto` o `duda` es 400
+# `pasoDeOtraForma`. Es cómo se atiende un pedido de contexto o un rechazo y cómo se arregla un
+# chequeo mal armado sin abrir otro que compita por la misma decisión.
 pasos)
-  exige 1 "pasos <id>   < {\"pasos\":[{\"id\":\"p2\",\"despues\":\"<ruta>\"},{\"titulo\":\"…\",\"contexto\":\"…\",\"despues\":\"<ruta>\",\"origen\":\"<ruta>\",\"gesto\":\"…\",\"pasoDelFlujo\":\"p4\",\"dispositivo\":\"celular\"}]}   (con id se corrige con los campos de su forma; sin id nace entero, con la forma del paso de chequeo <subarea>)" "$@"
+  exige 1 "pasos <id>   < {\"pasos\":[{\"id\":\"p2\",\"despues\":\"<ruta>\"},{\"id\":\"p3\",\"retirar\":true},{\"titulo\":\"…\",\"contexto\":\"…\",\"despues\":\"<ruta>\",\"origen\":\"<ruta>\",\"gesto\":\"…\",\"pasoDelFlujo\":\"p4\",\"dispositivo\":\"celular\"}]}   (con id se corrige con los campos de su forma, y una captura o su lugar la reabre; retirar la saca; sin id nace entero, con la forma del paso de chequeo <subarea>)" "$@"
   vaciar_cola
   escribir PATCH "/api/items/chequeos/$(uri "$1")"
   ;;
@@ -3529,7 +3559,8 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api simulaciones [estado]        (los experimentos del proyecto; `calificando` son los que esperan a la persona)
   bitacora-api chequeos [estado]            (lo que se aprueba MIRANDO; `abierto` espera los ojos de la persona)
   bitacora-api capturar [--reemplazar] <subarea> <archivo...> (sube las capturas y devuelve la ruta de cada una: la nombra el paso de un chequeo, y el texto de un punto la muestra con ![pie](/adjunto/<ruta>);
-                                            un nombre ya tomado en la sub-área contesta 409, y --reemplazar sube la misma captura rehecha;
+                                            un nombre ya tomado en la sub-área contesta 409, y --reemplazar sube la misma captura rehecha de una pantalla
+                                            que nadie contestó; la pantalla contestada se recaptura con un nombre nuevo, que el parche de `pasos` nombra;
                                             cada archivo sube directo al almacén —pide la dirección, sube y confirma—, y el que pasa
                                             el tope del almacén rebota antes de viajar, con su peso y el tope)
   bitacora-api bajar <ruta> [destino]       (baja un adjunto con la llave del proyecto: la ruta o la url que contestaron adjuntos, capturar o pedido)
@@ -3537,7 +3568,7 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api pedido <plan-id> <n>         (uno, con su vuelta: la nota, los adjuntos por su dirección, el chequeo)
   bitacora-api pausas                       (las pausas vivas, cruzando planes, cada una con a quién `espera` ahora: fran o creator, y `curaduria` mientras CREATOR la cura) · bitacora-api pausa <plan-id> <n>   (una, entera)
   bitacora-api gastos <plan-id>             (los gastos de un encargo de producción y la cuenta de su presupuesto)
-  bitacora-api visto <id>                   (lo que la persona dijo de cada paso del chequeo, con su contexto, su duda y su propuesta)
+  bitacora-api visto <id>                   (lo que la persona dijo de cada paso del chequeo, con su contexto, su duda y su propuesta, lo que ya dijo antes en pedidos y la fecha del retiro en retirado)
   bitacora-api resolver ideas <id> <n>      < {"resolucion":"…"}  (la firma de la persona sobre la propuesta n de una idea: con todas
                                              firmadas, la idea puede pasar a hecho con su nota — es la puerta del paso 0 creativo)
   bitacora-api campo-del-brief <id> <campo> < {"valor":"…","quien":"<tenant> · <sesión>"}  (contesta o corrige un campo del brief:
@@ -3546,7 +3577,7 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api firmar guiones <id>          < {"veredicto":"…","hooks":["a","perdida"]}  (la firma del guion, del dueño: una llave de
                                              colaborador contesta 403 `firmaDelDueno`; el veredicto con las variantes
                                              de hook que sí se producen; autor y fecha los pone el servidor, y el guion queda hecho y sellado)
-  bitacora-api pasos <id>                   < {"pasos":[{"id":"p2","despues":"<ruta>"},{"titulo":"…","contexto":"…","despues":"<ruta>","origen":"<ruta>","gesto":"…","pasoDelFlujo":"p4","dispositivo":"celular"}]}
+  bitacora-api pasos <id>                   < {"pasos":[{"id":"p2","despues":"<ruta>"},{"id":"p3","retirar":true},{"titulo":"…","contexto":"…","despues":"<ruta>","origen":"<ruta>","gesto":"…","pasoDelFlujo":"p4","dispositivo":"celular"}]}
                                             (con id se corrige ese paso con los campos de su forma —el de un chequeo anterior, sin `contexto`, con los que lleva;
                                              sumarle `contexto` o `duda` es 400 pasoDeOtraForma—; sin id nace entero, con la forma del paso de `chequeo <subarea>`)
   bitacora-api aplicar-chequeo <id> [nota]  (la sesión tomó lo aprobado: el chequeo cierra)
@@ -3605,9 +3636,11 @@ Escritura (el cuerpo JSON entra por stdin):
         nace ENTERO en cualquier escritorio, y con "estado":"encargado" nace como ENCARGO: el cuerpo es el handoff y cierraEn el criterio de terminado;
         el servidor exige al nacer, al encargarlo y al tomarlo nueve secciones en el cuerpo —# Qué cambia (el TL;DR para la persona: de dos a cuatro oraciones, sin código) · # Fuente (de dónde salió la necesidad: dos o tres líneas con su enlace, sin código) · # Tarea · # La idea · # Destino · # Contexto · # Patrón a seguir · # Alcance · # Fuera de alcance—, el queEs, la bajada en una línea,
         y "visual": qué se mira de lo que entrega — ninguna (nada cambia en pantalla) · captura (algo en pantalla cambia y lo correcto ya está escrito:
-        el frente que mira captura el antes y el después; donde el push despliega, es el valor por defecto) · chequeo (queda una decisión de diseño
-        abierta que solo se toma mirando y cuya respuesta cambia el código, antes de salir: el cuerpo la nombra en una línea, se abre el chequeo
-        visual declarando este plan y la firma lo cierra)
+        el frente que mira captura el antes y el después; es también el plan de funcionalidad de una app, cuyas pantallas entran al chequeo de la salida)
+        · chequeo (el plan PUBLICA —su firma es la salida a producción: en una web el merge, en una app el lanzamiento o la actualización directa—
+        algo de una superficie que las instrucciones ponen bajo chequeo, o deja una decisión de diseño que solo se toma mirando: se abre el chequeo
+        visual declarando este plan y la firma lo espera —con uno abierto o sin ninguno, 400 firmaEsperaElChequeo; el OK de la persona en el chat
+        la saltea con `aplicar-chequeo <id> --en-la-sesion "<sus palabras>"` o `firmar <id> --sin-chequeo "<sus palabras>"`—)
         "contrato":"produccion" hace del plan un ENCARGO DE PRODUCCIÓN, el que /creator le escribe a la sesión que produce una pieza de contenido
         (/producing; las dos, skills de la productora): mismo ciclo y otras secciones —# Qué cambia · # Fuente · # Tarea · # El plan en origen · # La marca · # Restricciones · # Lo aprobado · # Destino,
         con «Ninguna» en Restricciones y en Lo aprobado cuando no hay—, sin "visual" (lo que se mira de una pieza son sus pausas), con "modelo" y "esfuerzo";
@@ -3703,15 +3736,17 @@ Escritura (el cuerpo JSON entra por stdin):
                                                        "entrada":"<la dirección directa por la que se abre la pantalla — en lugar de origen y gesto>",
                                                        "flujo":"<slug — cuando el chequeo cruza más de un recorrido>",
                                                        "pasoDelFlujo":"<id del paso del flujo que muestra la pantalla — p1, p2…, los de `flujo <slug>`; obligatorio>",
-                                                       "dispositivo":"escritorio | celular — va con pasoDelFlujo"}]}
+                                                       "dispositivo":"escritorio | celular — va con pasoDelFlujo",
+                                                       "plan":"<id del plan que cambió la pantalla —en el chequeo de una salida, el de funcionalidad—; sin él, la pantalla es del plan del chequeo>"}]}
         lo que se aprueba MIRANDO: las capturas suben antes con `capturar` y el paso las nombra por su ruta, que la puerta verifica;
         desde el segundo paso va cómo se llega —`entrada`, o `origen` con su `gesto`—, y la persona aprueba cada uno EN LA WEB
         con el antes y el después en el mismo lugar: aceptar dice «esta pantalla sale así» y rechazar «así no sale», con lo que no le cierra;
         el momento que el flujo no tiene lo suma `editar-flujo <slug>`; sin `pasoDelFlujo`, 400 sinPasoDelFlujo; sin `contexto` —o con `pregunta` y sin `contexto`—, pasoIncompleto; `contexto` o `duda` en el parche de un paso de un chequeo anterior, pasoDeOtraForma;
         `propuesta` sin `duda` o un `porque`, pasoConRecomendacion; un texto sobre su tope, pasoLargo;
+        el `plan` de un paso que el proyecto no tiene, planDelPasoInexistente; `visto` trae el plan de cada pantalla, y cada rechazo vuelve a ese plan;
         en el paso de un chequeo anterior, sin `contexto`, aceptar con una línea escrita es un cambio pedido, que `visto` y `decidido` listan en `cambiosPedidos`;
-        "plan":"<id>" es obligatorio y dice qué plan revisa —el que declara `visual: chequeo`—: el plan lo lista en su tira, y firmar ese plan cierra el chequeo —el contestado pasa a `aplicado`,
-        el abierto a `descartado` con «firmado sin mirar»—;
+        "plan":"<id>" es obligatorio y dice qué plan revisa —el que publica, que declara `visual: chequeo`—: el plan lo lista en su tira, y su firma lo espera —con uno abierto o sin ninguno,
+        400 firmaEsperaElChequeo—; firmar pasa el contestado a `aplicado`, y `firmar <plan> --sin-chequeo "<sus palabras>"` cierra el abierto como «firmado sin mirar» con esas palabras;
         el paso con `pasoDelFlujo` y sin `antes` lo recibe de la pantalla vigente de ese paso en su dispositivo (sin ella, estrena o trae el suyo),
         y la firma del plan deja vigente en el flujo cada `despues` aprobado tal como se vio —el aceptado, o el que cerró el OK de la sesión; en un chequeo anterior, el aceptado a secas—
   bitacora-api decidir <id> "<veredicto>"   → decidida: la sesión decide la consulta que es suya (`decide: sesion`)
@@ -3836,7 +3871,11 @@ Escritura (el cuerpo JSON entra por stdin):
   bitacora-api quitar-tanda <tipo> <id> <n> [porqué]   retira la tanda n del consumo (desde 1, en el orden en que se declararon); la historia deja
                                             constancia de cuál salió y el porqué, y un número fuera de rango contesta 400 con el rango que hay
   bitacora-api firmar <id> [nota]           → hecho; la nota es la PR mergeada. Cierra sus chequeos y deja vigente en su flujo cada `despues` aprobado
-                                            con `pasoDelFlujo`: la respuesta los nombra en `pantallas.vigentes`, en `pantallas.salteadas` el que no pasó, con su `porque`, y en `pantallas.repetidas` el que otro paso más nuevo de la misma firma dejó vigente
+                                            con `pasoDelFlujo`: la respuesta los nombra en `pantallas.vigentes`, en `pantallas.salteadas` el que no pasó, con su `porque`, y en `pantallas.repetidas` el que otro paso de la misma firma dejó vigente.
+                                            Espera a su chequeo: con uno abierto, declare lo que declare `visual`, y con `visual: chequeo` también sin ninguno,
+                                            400 firmaEsperaElChequeo con cada abierto, su enlace y las dos salidas; el alta de un plan `hecho` con `visual: chequeo` contesta el mismo 400
+  bitacora-api firmar <id> --sin-chequeo "<sus palabras>" [nota]   la persona dijo en el chat que se firme sin mirar el chequeo: firma, guarda sus palabras en la historia
+                                            del plan y cierra el chequeo abierto como «firmado sin mirar: «<sus palabras>»» (okSinChequeo; vacío, 400 okVacio)
   bitacora-api devolver <id>                {"cuerpo":{"es":"<entero, con sus nueve secciones y su ## Ronda N>"},"nota":"…"} → encargado
                                             (entrar a encargado cobra las nueve secciones del cuerpo y el queEs; sin cuerpo, imprime la forma)
   bitacora-api sacar <tipo> <id>            (el que se abrió por error y el duplicado — dueño)

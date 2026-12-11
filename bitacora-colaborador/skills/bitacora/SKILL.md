@@ -872,19 +872,37 @@ written (a fix, a text, a configuration, data, a style that exists elsewhere, wh
 ASK, a Figma file or a recorded decision already settled): whoever looks captures the
 before and the after, and they sit at the foot of the plan as evidence; a state that has to
 be manufactured to be seen is seeded through data, and in a tenant with a `qa` front QA
-seeds it. `chequeo` when **a design decision stays open
-that is only made by looking and whose answer changes the code**, before the work ships;
-the plan names it in one line of its body: a visual check is opened declaring this plan,
-the person answers it, and signing off closes it. **Where the push deploys** —the project
-that commits straight to its production branch— **the default is `captura`**: what gets
-looked at is already live. The door holds the rule: a check is born declaring a plan with
-`visual: chequeo` that is not signed off yet (400 `chequeoSinPlan`, `planSinChequeo` or
-`planCerrado`). **Signing off closes the check**, through the API or on the web: an
-answered one moves to `aplicado`, and one still open to `descartado` with the note
-«firmado sin mirar» (signed off without looking); the web band warns before. The guiding
-question: *is there a design decision that is only made by looking, and does its answer
-change the code?* → `chequeo`; *does it show, and is the right result already written?* →
-`captura`; *nothing on screen?* → `ninguna`.
+seeds it; an app's feature plan is `captura` too, and its screens go into the check of the
+release plan that carries it. `chequeo` when **the plan publishes** —its sign-off is the
+release to production: on a website, the merge of its PR; in an app, the store release or
+the over-the-air update— something on a surface the project's instructions put under check,
+or leaves open **a design decision that is only made by looking**, named in one line of its
+body: a visual check is opened declaring this plan, the person answers it, and **signing
+off waits for it**. **The check belongs to the plan that publishes** (Fran, 2026-12-10:
+«por cada publicación osea antes de que algo vaya a produccion puede ser front tmb» —for
+every publication, before anything goes to production, front end included—; «en app es un
+release o un ota update en front es un merge» —in an app it is a release or an OTA update,
+on the front end a merge—). **Where the instructions name no surface under check, whatever
+shows is `captura`**, also where the push deploys. The door holds the rule: a check is
+born declaring a plan with `visual: chequeo` that is not signed off yet (400
+`chequeoSinPlan`, `planSinChequeo` or `planCerrado`). **Signing off waits for the check**,
+through the API and on the web: with an open check, or with none —or only dropped ones—,
+`firmar` answers 400 `firmaEsperaElChequeo`, naming each open check with its link and the
+two ways out with their full commands. An open check on the plan makes the sign-off wait
+whatever its `visual` says, and a plan with `visual: chequeo` reaches `hecho` through its
+sign-off: creating it as `hecho` answers the same 400. With an answered or applied check it goes through,
+and the answered one moves to `aplicado`. **The person's OK in the chat skips the wait**
+(Fran, 2026-12-10: «con un ok en mi chat se tiene que poder saltear» —an OK in my chat has
+to be able to skip it—), and each OK keeps their words verbatim: if they approve what they
+saw, `aplicar-chequeo <id> --en-la-sesion "<their words>"` and then `firmar`; if they say to
+sign off without looking, `firmar <plan-id> --sin-chequeo "<their words>"`, which keeps
+those words in the plan's history and closes the open check as `descartado` with the note
+«firmado sin mirar: «<their words>»» (signed off without looking). On the web, the
+sign-off band links the check and offers «Sign off without the check». The guiding
+question: *does this plan's sign-off take something on a surface under check to
+production, or is there a design decision that is only made by looking?* → `chequeo`;
+*does it show, and is the right result already written?* → `captura`; *nothing on
+screen?* → `ninguna`.
 
 **And its review runs whole on the builder's side.** The review checks compliance and
 produces two things: the FIX, a breach of the law —gross, with its Blocking row, or of
@@ -958,7 +976,8 @@ $API -p <project> entregar <id> <<'JSON'
  "nota":"PR open, one point to decide"}
 JSON
 # a content job closes with "entregable":"<the piece's address>" in the ficha instead of "pr"
-$API -p <project> firmar <id> "PR merged"    # → hecho
+$API -p <project> firmar <id> "PR merged"    # → hecho; with visual: chequeo it waits for its check (400 firmaEsperaElChequeo)
+$API -p <project> firmar <id> --sin-chequeo "<their words>" "PR merged"   # the person said in the chat to sign off without looking
 $API -p <project> devolver <id> <<'JSON'
 {"cuerpo":{"en":"<the whole body, with a new ## Round 2 at the end>"},"nota":"back: why"}
 JSON
@@ -1196,6 +1215,7 @@ hands the screen back to the session (`pide-contexto`).
 | `flujo` | the slug of the run that moment belongs to |
 | `pasoDelFlujo` | **the step of the run the screen shows**, by its id (`p1`, `p2`…, the ones `$API flujo <slug>` returns; the check's own steps are also called `p1…`, and this field names the run's). **Mandatory on every screen that is born**, with its `dispositivo`: without it, 400 `sinPasoDelFlujo`. **When the run does not have that moment yet, `$API editar-flujo <slug>` adds it in its place** —the steps travel with the `id` that `flujo <slug>` returns, and the one that is born goes without it— and the response answers its id. With it, `antes` arrives on its own from that step's current screen, and the plan's sign-off makes the approved `despues` current. An id the run does not have is a 400 `pasoDelFlujoInexistente`, and without `dispositivo`, `pasoDelFlujoSinDispositivo` |
 | `dispositivo` | `escritorio` or `celular`: which device the captures come from, and which screen of the run it is. **Always there with `pasoDelFlujo`**, since the run keeps one screen per device: with it the `antes` of that step arrives, and the sign-off leaves the `despues` current on that screen of the run. The page shows the before and the after in the same place, whatever the device |
+| `plan` | **the plan that changed this screen**, by its id, when it is a different one from the plan the check reviews: on the check of a release, the feature plan whose pull request changed it (how to build it, below). Without it, the screen belongs to the check's plan. It goes at creation and in a patch (below, what its correction keeps); an id the project does not have is a 400 `planDelPasoInexistente`, naming the step and the id |
 | `propuesta` + `porque` on an earlier check | **a step without `contexto` belongs to an earlier check**: its `propuesta` is the session's recommendation, with its reason in `porque`, and it is corrected with the fields it carries (below, the two forms) |
 
 **One screen, its context.** The `contexto` says when a user sees that screen: who they are, at
@@ -1221,6 +1241,35 @@ run. `rechaza` says «it does not ship like this», with what does not work for 
 mandatory text: the sign-off keeps the previous screen, and what was rejected is work for
 the plan's next round, on the same branch. Asking for context returns the screen to the
 session, which recaptures it or rewrites it with what was missing.
+
+**What was answered is kept: an `abierto` or `contestado` check is corrected with `pasos`.**
+What the person rejected comes back to them in the same check, with what they said in sight, and
+the rest stays as they answered it. `$API -p <project> pasos <id>` adds screens —without `id`,
+whole, as at creation—, corrects the ones already there —by their `id`— and withdraws the ones
+left over —`{"id":"p7","retirar":true}`—:
+
+- **A correction that names what the person looks at reopens the screen**: a capture
+  (`despues`, `antes`, `origen`) or its place (`flujo`, `pasoDelFlujo`, `dispositivo`). Its answer
+  moves to the end of `pedidos` and the screen waits for the person again, who sees it unseen on
+  the front page and reads in its details what they said before. **An answered screen is
+  recaptured under a new file name**, without `--reemplazar`, and the patch names that
+  `despues`: its answer stays tied to the image the person saw until the patch reopens it.
+  `capturar --reemplazar` is for a screen nobody has answered yet.
+- **A correction that brings only text or the `plan` keeps the answer**: the `titulo`, the
+  `contexto`, the `queCuenta`, the `gesto`, the `entrada` or the `plan`. The `plan` changes whose
+  screen it is and leaves what the person looked at as it was, so a request for context also
+  keeps waiting for the session. `{"id":"p3","duda":""}` takes a highlighted screen's `duda` and
+  its `propuesta` away: it leaves the highlighted ones and keeps its answer.
+- **Withdrawing keeps the screen with everything it had, its answer too, and takes it out** of
+  the front page, the run, «Approve the N left», the counts and the sign-off; `visto` serves it
+  with the date it was withdrawn in `retirado`. It is one-way. The page's order comes from the
+  run, so adding and withdrawing are enough to reorder. `retirar` names the `id` (without it, 400
+  `retirarSinId`), and the person's answer to a withdrawn screen gets 400 `pasoRetirado`.
+- **The desk follows whoever holds the check**: a `contestado` one goes back to `abierto` when a
+  screen without an answer appears —one that is added or one that is reopened—, and an `abierto`
+  one moves to `contestado` when a withdrawal leaves everything decided, each move with its note
+  in the history. With the check `abierto` again, the plan's sign-off waits for it once more. A
+  patch that reopens a screen and closes to `aplicado` at once gets 400 `sinContestar`.
 
 **Two forms, read from the data.** A step with `contexto` is of the new form, and **everything
 that is born goes in it**. A step without `contexto` belongs to an earlier check: its
@@ -1287,13 +1336,47 @@ The same step, written from the user:
 **The check is born declaring the plan it reviews** (`plan`, the plan's id, at creation):
 that is what ties it to the PR it approves, and the door asks that plan to exist, to have
 asked for `visual: chequeo` and to be still unsigned (400 `chequeoSinPlan`, `planSinChequeo`
-or `planCerrado`). **A check is for the design decision that plan left open and that is taken
-only by looking, before shipping** (§The Plan, the `visual` table); what is already written,
-decided or outside is looked at with captures at the foot of its plan. The plan lists it in
-its access strip as «Check», its page links it from the request that opened it, and **the
-plan's sign-off closes it**: the answered one becomes `aplicado` and the one still open
-`descartado`, with the note «firmado sin mirar». The check's page says at the top which plan
-it reviews.
+or `planCerrado`). **The check belongs to the plan that publishes** —the one that takes
+something on a surface under check to production, or leaves a design decision that is only
+made by looking— (§The Plan, `visual`); what is already written, decided or outside is
+looked at with captures at the foot of its plan. The plan lists it in its access strip as
+«Check», its page links it from the request that opened it, and **the plan's sign-off
+waits for it**: with an open check, or with none, `firmar` answers 400
+`firmaEsperaElChequeo`; with the answered one it goes through and leaves it `aplicado`. The
+open one closes as `descartado` with the sign-off only when the person gave the OK to sign
+off without looking —`firmar <plan-id> --sin-chequeo "<their words>"`, or the «Sign off
+without the check» button on the web—, with the note «firmado sin mirar: «<their words>»».
+The check's page says at the top which plan it reviews.
+
+**And each screen says which plan changed it.** The check of a release —an app release, an
+over-the-air update, a front-end merge— hangs from that release's plan and gathers screens that
+different plans changed: each one names in `plan` the id of the feature plan whose pull request
+changed it (`$API tipo planes` lists them with their ids), and the one that names none belongs
+to the check's plan. The check's read and `visto` serve it resolved on every screen and every
+requested change —`plan: {id, titulo, enlace}`—, and the page names it under the screen's «See
+details», with its link, when it is a different one from the check's. **What the person rejects
+goes back to that screen's plan**: the rejections of the current screens —the ones `visto`
+returns without `retirado`— are grouped by their `plan`, and each plan opens its round with its
+own.
+
+```bash
+$API -p <project> chequeo "$PLACE" <<'JSON'
+{"titulo":"Release: the wall and the new intro",
+ "queEs":"The screens that change in the release, to approve them before publishing it.",
+ "plan":"<id of the «Release: …» plan>",
+ "flujos":["sign-up-wizard"],
+ "pasos":[
+   {"titulo":"The intro, with the new video",
+    "contexto":"The merchant sees it on opening the app for the first time, before sign-up.",
+    "despues":"<place>/intro-after.png",
+    "pasoDelFlujo":"p1","dispositivo":"celular",
+    "plan":"<id of the feature plan that changed it>"}]}
+JSON
+# what the person rejected, grouped by the plan that changed each screen: one round per plan
+$API -p <project> visto <id> | jq '[.pasos[] | select(.decision == "rechaza" and .retirado == null)] | group_by(.plan.id) | map({plan: .[0].plan, pasos: map({id, comentario})})'
+# a screen's plan is corrected by its id
+$API -p <project> pasos <id> <<< '{"pasos":[{"id":"p1","plan":"<id of the plan that changed it>"}]}'
+```
 
 **And the sign-off renews the screens of the runs**, because that is when the change ships.
 Each step with `pasoDelFlujo` approved as it was seen —the accepted one, and on an earlier
@@ -1306,10 +1389,11 @@ names what it made current in `pantallas.vigentes`; in `pantallas.salteadas`, th
 did not make it, with its `porque` —`pasoInexistente`, `flujoCambiado` or `flujoInexistente`
 when the step or its run left or changed in between, and `sinArchivo` or `noSeCopio` when the
 «after» could not be read or copied—; and in `pantallas.repetidas`, the approved one of a
-screen that another, newer step of the same sign-off made current. When two approved steps
-show the same screen, the sign-off tries it from the newest to the oldest, and the earlier one
-goes through when the newer one's file fails. The one that changed step is recaptured with
-`capturar-paso`.
+screen that another step of the same sign-off made current. When several approved steps show
+the same screen, the sign-off tries them with the newest check first and, within it, **the
+screen that was added first** —the first one of that moment—, and the next one goes through
+when the previous one's file fails. A withdrawn screen stays out. The one that changed step is
+recaptured with `capturar-paso`.
 
 Captures come from wherever the session works —Playwright on web, of the visible screen and
 at double density (`deviceScaleFactor: 2`) so the small print reads sharp at 100% in the
@@ -1319,15 +1403,15 @@ mobile, walking the run—; the type is indifferent to which of the two produced
 
 | Who | What they do | Through |
 |---|---|---|
-| The session | uploads the captures; opens the check with its steps; **verifies it before sending the link** —a subagent compares each pair: the before and the after are the same screen at the same size, what the step asks to approve is in sight, no defect shows, the captures come from committed code—, and whatever fails is recaptured through `pasos`; **corrects a step** while it is open; **recaptures** the one that asked for more context; **applies** it when it took what was approved and carried what was rejected to the next round, or when the person gave it the OK in the chat | the API: `capturar`, `chequeo`, `pasos`, `aplicar-chequeo` (with `--en-la-sesion "<their words>"` for the OK in the chat) |
+| The session | uploads the captures; opens the check with its steps; **verifies it before sending the link** —a subagent compares each pair: the before and the after are the same screen at the same size, what the step asks to approve is in sight, no defect shows, the captures come from committed code—, and whatever fails is recaptured through `pasos`; **adds, corrects and withdraws steps** while it is open or answered; **recaptures** the one that asked for more context and the one the person rejected; **applies** it when it took what was approved and carried what was rejected to the next round, or when the person gave it the OK in the chat | the API: `capturar`, `chequeo`, `pasos`, `aplicar-chequeo` (with `--en-la-sesion "<their words>"` for the OK in the chat) |
 | The person | opens the check's front page —each run is a card with its name and the grid of its thumbnails— and goes through **one screen at a time**, highlighted ones first: **«Approve»** moves on to the next, **«Reject»** asks «What doesn't work for you?», and «I need more context» sits under «See details»; «Approve the N left» approves in one tap the screens of a run that are not highlighted. With the last decision the check moves to `contestado` by itself. Or gives the OK in the session's chat, which answers it whole | the web, on the check's page, or the session's chat |
 
 | Desk | What it is | Who moves it |
 |---|---|---|
-| `abierto` | waiting for the person's eyes — or for the session, when what is left undecided asked for more context | it is born here, and returns here if the person sends a step back on one decided whole |
-| `contestado` | every step decided: the signal for the session | the server, with the last decision |
+| `abierto` | waiting for the person's eyes — or for the session, when what is left undecided asked for more context | it is born here, and returns here if the person sends a step back on one decided whole, or the session adds or reopens a screen |
+| `contestado` | every current step decided: the signal for the session | the server, with the last decision or with the withdrawal of the last screen left |
 | `aplicado` | the session took what was approved: rejections —and on an earlier check the requested changes— are the next round of the plan, on the same branch | the session, with `aplicar-chequeo`; the session on an open one, with the OK the person gave it in the chat (`aplicar-chequeo <id> --en-la-sesion "<their words>"`, which keeps those words in the history); or the plan's sign-off on an answered one |
-| `descartado` | it stopped applying, with its reason | the session, or the plan's sign-off on one still open, with the note «firmado sin mirar» |
+| `descartado` | it stopped applying, with its reason | the session, or the plan's sign-off on one still open with the person's OK to sign off without looking (`firmar <plan-id> --sin-chequeo "<their words>"`, or the «Sign off without the check» button on the web), with the note «firmado sin mirar: «<their words>»» |
 
 ```bash
 # 0. The place: the plan's own.
@@ -1340,7 +1424,7 @@ $API -p <project> flujo sign-up-wizard | jq '{pasos: [.pasos[] | {id, que}], cap
 
 # 1. The captures go up and return their path: that is what the step names them by.
 $API -p <project> capturar "$PLACE" step1-after.png step2-before.png step2-after.png step3-after.png
-$API -p <project> capturar --reemplazar "$PLACE" step1-after.png   # a name already taken in the place returns 409 adjuntoTomado; the same capture redone goes up with --reemplazar
+$API -p <project> capturar --reemplazar "$PLACE" step1-after.png   # a name already taken in the place returns 409 adjuntoTomado; the same capture of a screen nobody has answered, redone, goes up with --reemplazar
 # → {"step1-after.png":"<place>/step1-after.png", …}
 
 # 2. The check, with its run, the plan it reviews and its screens: each with its context and
@@ -1372,17 +1456,32 @@ JSON
 
 # 3. … the person answers screen by screen on the web; the check moves to «contestado» by itself …
 $API -p <project> visto <id>     # screen by screen: what shipped as seen, what was rejected and with which comment
-# p2 is of the new form, so it is corrected with its context; a step from an earlier check,
-# with the fields it carries (`contexto` or `duda` there is a 400 pasoDeOtraForma)
+# They rejected p2, and rejected p3 copying its proposal. p2 is redone and recaptured under a
+# new name, so its rejection stays with the image they saw; p3 goes out, and its version with
+# the sound button below comes in as a plain screen:
+$API -p <project> capturar "$PLACE" step2-after-2.png step3b-after.png
 $API -p <project> pasos <id> <<'JSON'
-{"pasos":[{"id":"p2","despues":"<place>/step2-recaptured.png","contexto":"The merchant sees it after entering their details, with the keyboard open."}]}
+{"pasos":[{"id":"p2","despues":"<place>/step2-after-2.png"},
+          {"id":"p3","retirar":true},
+          {"titulo":"The summary, with the sound button below",
+           "contexto":"The merchant sees it at the end of sign-up, when the video sums up what they set up.",
+           "entrada":"/signup/summary","despues":"<place>/step3b-after.png",
+           "pasoDelFlujo":"p5","dispositivo":"celular"}]}
 JSON
-# the recaptured screen goes back to the person; their request stays in `pedidos`
+# naming the despues reopens p2, with its rejection in `pedidos`; p3 stays stored, off the page;
+# p4 is born; and the check goes back to «abierto», in the person's hands. A step from an earlier
+# check is corrected with the fields it carries (`contexto` or `duda` there is a 400 pasoDeOtraForma)
+# … the person answers what came back, and the check moves to «contestado» again …
 $API -p <project> aplicar-chequeo <id> "round 2 written in the plan · the summary screen rebuilt"   # → aplicado
 
 # The person gave the OK in the session's chat: that answers the check, open or answered.
 $API -p <project> aplicar-chequeo <id> --en-la-sesion "go ahead, it looks right"   # → aplicado, with their words in the history
 # without the OK, an open one answers 400 sinContestar naming both ways out; an empty OK, okVacio
+
+# The plan's sign-off waits for its check: with an open one, or none, 400 firmaEsperaElChequeo.
+$API -p <project> firmar <plan-id> "PR #212 merged"
+# The person said in the chat to sign off without looking: their words stay in the sign-off and in the check.
+$API -p <project> firmar <plan-id> --sin-chequeo "sign it off, I saw it on the phone" "PR #212 merged"
 ```
 
 **When you open a check and not a consultation.** The check is for what is decided with the
@@ -1392,11 +1491,10 @@ through its own door.
 
 **The decision belongs to the person and enters through the web**, same as the consultation:
 `respuesta`, `respuestas` and the `contestado` desk answer 400 through the API, naming the
-web. A step the person already decided is never rewritten, and the one that asked for more
-context is the deliberate exception, because recapturing it is how the request is answered.
-And the page resolves what no hand-pasted markdown does: **the front page**, with each run and
-its thumbnails —numbered— where each screen shows its state by the colour and mark of its thumbnail (unseen, a neutral
-frame; approved, green with a tick; rejected, orange with a cross; asked for context, its
+web. The session corrects a decided step with the rule above, and recapturing the one that asked
+for more context is how the request is answered. And the page resolves what no hand-pasted
+markdown does: **the front page**, with each run and its thumbnails —numbered— where each
+screen shows its state by the colour and mark of its thumbnail (unseen, a neutral frame; approved, green with a tick; rejected, orange with a cross; asked for context, its
 colour and mark; the highlighted one, the accent with the eye, and the colour of its answer
 once answered); each card carries the run's name, with its green tick when all its screens
 are approved, and «Approve the N left» at the foot; and **the run of one screen at a time**, which starts with the highlighted ones, full screen on the
