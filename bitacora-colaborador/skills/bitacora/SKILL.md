@@ -847,7 +847,8 @@ title in bold and four labelled sub-bullets — `- **What was found and where**:
 the Alert keeps the title in view and folds the position and the evidence. Diagrams are written in `d2` and travel compiled, in
 `diagramas`: the plugin compiles them with the house drawing (`bitacora-diagramas <
 body.md`, from any project; `d2` installed is all it needs), which fails naming any block left uncompiled, and on delivery they
-add to the ones the item already has. **The door compiles a block that arrives without its
+add to the ones the item already has; each save keeps the drawings some block of its text names, in
+any layer, and drops the rest. **The door compiles a block that arrives without its
 drawing**, with `d2` in WebAssembly and the same house stroke: a block `d2` rejects answers
 400 `diagramaNoCompila` with `d2`'s error —its `line:column` counted from the block's first
 line, header directives included— and the block named, and one written in another language
