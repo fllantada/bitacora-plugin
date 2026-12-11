@@ -1184,7 +1184,7 @@ hands the screen back to the session (`pide-contexto`).
 | Field of the step | What it is |
 |---|---|
 | `titulo` | the screen or the moment, in a few words |
-| `contexto` | **when a user sees this screen**: one line saying who, at what moment of the run and coming from where, in everyday words —«The merchant sees it when the welcome video ends, before the first step.»—, up to 90 characters, which is what fits in two lines on the phone. On the web it sits under the capture, next to the screen's title. **Mandatory on every screen that is born** |
+| `contexto` | **when a user sees this screen**: one line saying who, at what moment of the run and coming from where, in everyday words —«The merchant sees it when the welcome video ends, before the first step.»—, up to 90 characters, which the run shows whole on the phone. On the web it sits under the capture, next to the screen's title. **Mandatory on every screen that is born** |
 | `queCuenta` | **the detail, optional**: what changed for the user, when the context alone does not seat the approver in that place. The web shows it as «What it shows», under «See details» (how to write it, below) |
 | `duda` | **only on the highlighted screen**: what you saw on that screen and want the person to look at, in one line in the session's voice, up to 80 characters. It is what highlights it, and the web shows it in a box labelled «To look at closely», between the context and «See details» |
 | `propuesta` | **only next to `duda`**: the change you would make, up to 120 characters. On a step without `duda` it is a 400 |
@@ -1320,7 +1320,7 @@ mobile, walking the run—; the type is indifferent to which of the two produced
 | Who | What they do | Through |
 |---|---|---|
 | The session | uploads the captures; opens the check with its steps; **verifies it before sending the link** —a subagent compares each pair: the before and the after are the same screen at the same size, what the step asks to approve is in sight, no defect shows, the captures come from committed code—, and whatever fails is recaptured through `pasos`; **corrects a step** while it is open; **recaptures** the one that asked for more context; **applies** it when it took what was approved and carried what was rejected to the next round, or when the person gave it the OK in the chat | the API: `capturar`, `chequeo`, `pasos`, `aplicar-chequeo` (with `--en-la-sesion "<their words>"` for the OK in the chat) |
-| The person | opens the check's front page —each run is a card with the grid of its thumbnails and what it still lacks— and goes through **one screen at a time**, highlighted ones first: **«Approve»** moves on to the next, **«Reject»** asks «What doesn't work for you?», and «I need more context» sits under «See details»; «Approve the N left» approves in one tap the screens of a run that are not highlighted. With the last decision the check moves to `contestado` by itself. Or gives the OK in the session's chat, which answers it whole | the web, on the check's page, or the session's chat |
+| The person | opens the check's front page —each run is a card with its name and the grid of its thumbnails— and goes through **one screen at a time**, highlighted ones first: **«Approve»** moves on to the next, **«Reject»** asks «What doesn't work for you?», and «I need more context» sits under «See details»; «Approve the N left» approves in one tap the screens of a run that are not highlighted. With the last decision the check moves to `contestado` by itself. Or gives the OK in the session's chat, which answers it whole | the web, on the check's page, or the session's chat |
 
 | Desk | What it is | Who moves it |
 |---|---|---|
@@ -1398,9 +1398,8 @@ And the page resolves what no hand-pasted markdown does: **the front page**, wit
 its thumbnails —numbered— where each screen shows its state by the colour and mark of its thumbnail (unseen, a neutral
 frame; approved, green with a tick; rejected, orange with a cross; asked for context, its
 colour and mark; the highlighted one, the accent with the eye, and the colour of its answer
-once answered); each card says next to the run's name what it still lacks («3 left», «2 to
-look at closely») or its green tick when it is wholly answered, and «Approve the N left» at
-the foot; and **the run of one screen at a time**, which starts with the highlighted ones, full screen on the
+once answered); each card carries the run's name, with its green tick when all its screens
+are approved, and «Approve the N left» at the foot; and **the run of one screen at a time**, which starts with the highlighted ones, full screen on the
 phone, with the whole capture, the screen's title and its context, the `duda` under «To look
 at closely» when it carries one, and «Approve» / «Reject». **The before and the after always sit in the same place**, with «Before |
 After» choosing which one shows: going from one to the other shows the change with everything
