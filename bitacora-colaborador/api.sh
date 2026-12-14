@@ -2806,6 +2806,17 @@ anuncios-meta)
 stock)
   leer "/api/stock"
   ;;
+# El enlace para publicar afuera una pieza del stock —el reel en Metricool, el archivo que otro
+# servicio descarga—: la familia de la pieza —su raíz y cada variante o pedacito que cuelga de
+# ella—, cada una con su enlace fijo, que entrega el archivo sin sesión mientras la pieza siga en
+# el stock, su portada y su texto. La pieza va por su id, su nombre o la ruta de su medio; la
+# biblioteca, cuando el id se repite entre dos.
+#
+#   bitacora-api enlace pieza:devie-rubro-comida-redes-reel-v2 | jq -r '.piezas[] | [.formato, .proporcion, .enlace] | @tsv'
+enlace)
+  exige 1 "enlace <pieza> [biblioteca]" "$@"
+  leer "/api/stock/enlace?pieza=$(uri "$1")${2:+&biblioteca=$(uri "$2")}"
+  ;;
 # Crea una biblioteca del stock, de clase `anuncios` (los creativos terminados con sus datos de
 # Meta) o `assets` (las partes de un personaje: sus videos, variantes y pedacitos). Completa la
 # ficha —procedencia `mano`, lado `nuestro`, vigencia `fechada`, la fecha de hoy, el proyecto
@@ -3583,6 +3594,8 @@ El sistema del proyecto — la tríada y las instrucciones. Primera lectura al l
   bitacora-api anuncios-meta <slug>         (toma el stock de anuncios de una fuente meta: cada creativo con su vista previa
                                              y sus usos; parado en el repo con la credencial de Meta)
   bitacora-api stock                        (las bibliotecas del stock del proyecto: clase, cuántos anuncios y portada)
+  bitacora-api enlace <pieza> [biblioteca]  (el enlace público y fijo del archivo de cada formato de una pieza del stock,
+                                             para publicarla afuera: Metricool lo descarga sin sesión)
   bitacora-api crear-stock                  < {"slug","nombre","clase":"anuncios|assets","tags"?}   (crea una biblioteca del stock)
   bitacora-api anuncios <slug>              (lee ese stock, del más nuevo al más viejo, con el día de su copia)
   bitacora-api sumar-anuncio <slug> [--vista-previa <imagen>] [--medio <video|imagen|audio|pdf>]   < {"id","formato","creado",…}
@@ -4109,6 +4122,15 @@ Escritura (el cuerpo JSON entra por stdin):
         cuartos, enlace}]}]} — lo que se lee para curar su lectura
   bitacora-api stock                        las bibliotecas del stock del proyecto (GET /api/stock):
         [{slug, nombre, clase: anuncios|assets, procedencia, tags, anuncios: <cuántos>, portada?, sincronizadoAt?}]
+  bitacora-api enlace <pieza> [biblioteca]  el enlace para publicar afuera cada formato de una pieza del stock
+        (GET /api/stock/enlace?pieza=<id | nombre | ruta del medio>&biblioteca=<slug>):
+        {biblioteca, raiz, piezas:[{id, nombre?, formato, tipo?, parte?, proporcion?, duracion?, enlace?, portada?, texto?}]}
+        — la raíz de la pieza, a la que se sube por `de`, y cada pieza que cuelga de ella. `enlace` es
+        <servidor>/adjunto/<ruta del medio>?p=<proyecto>&f=<firma>: entrega el archivo mismo, sin sesión, con su tipo, su
+        largo y los tramos que pide quien lo baja, mientras la pieza siga en el stock; `portada`, lo mismo para su vista
+        previa. Entrega imagen, video, audio y pdf (el pdf, como descarga): la pieza cuyo archivo es de otra clase —un .svg, un
+        .html— va sin ese campo, y sinEnlace dice por qué. 404 piezaInexistente · 400 piezaAmbigua (pedila por su id, con la
+        biblioteca cuando el id se repite)
   bitacora-api crear-stock                  {"slug":"videos-de-devie","nombre":"Videos de Devie","clase":"assets","tags":["comercial"]}
         crea una biblioteca del stock (POST /api/fuentes): `clase` anuncios —los creativos terminados con sus datos de
         Meta— o assets —las partes de un personaje: sus videos, variantes y pedacitos—; completa procedencia mano, lado
