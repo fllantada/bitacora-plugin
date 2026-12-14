@@ -2064,20 +2064,40 @@ tanda)
   escribir POST "/api/hilos/$(uri "$1")/consultas"
   ;;
 # Lo que espera a la sesión: las consultas en su mano —las decididas que esperan aplicarse
-# primero, con su veredicto y su tanda; las que pidieron más contexto; las que decide ella— y
-# los chequeos que la persona ya miró. Es la tercera llamada del paso cero de /thinking.
+# primero, con su veredicto y su tanda; las que pidieron más contexto; las que decide ella—, los
+# chequeos que la persona ya miró y lo que escribieron los bots sin que nadie lo revisara. Es la
+# tercera llamada del paso cero de /thinking.
 decidido)
   {
-    leer "/api/items/decisiones?abiertos" | jq '[.items[] | select(.mano == "sesion")
-      | {id, tipo: "decision", estado, decide, hilo, area, titulo, tanda, ancla, veredicto, respuesta, pedidos, url, actualizado}]'
-    # El chequeo visual entra en la misma bandeja: lo que la persona aprobó mirando también
-    # espera que la sesión lo tome. Sus `cambiosPedidos` son los pasos aceptados con una línea
-    # escrita: trabajo para la sesión.
-    leer "/api/items/chequeos?abiertos" | jq '[.items[]
-      | select(.estado == "contestado" or ((.pidenContexto // []) | length) > 0)
-      | {id, tipo: "chequeo", estado, hilo, area, titulo, respuestas, faltan, pidenContexto, actualizado}
-        + (if ((.cambiosPedidos // []) | length) > 0 then {cambiosPedidos} else {} end)]'
-  } | jq -s 'add | sort_by(if .estado == "decidida" or .estado == "contestado" then 0 else 1 end)'
+    {
+      leer "/api/items/decisiones?abiertos" | jq '[.items[] | select(.mano == "sesion")
+        | {id, tipo: "decision", estado, decide, hilo, area, titulo, tanda, ancla, veredicto, respuesta, pedidos, url, actualizado}]'
+      # El chequeo visual entra en la misma bandeja: lo que la persona aprobó mirando también
+      # espera que la sesión lo tome. Sus `cambiosPedidos` son los pasos aceptados con una línea
+      # escrita: trabajo para la sesión.
+      leer "/api/items/chequeos?abiertos" | jq '[.items[]
+        | select(.estado == "contestado" or ((.pidenContexto // []) | length) > 0)
+        | {id, tipo: "chequeo", estado, hilo, area, titulo, respuestas, faltan, pidenContexto, actualizado}
+          + (if ((.cambiosPedidos // []) | length) > 0 then {cambiosPedidos} else {} end)]'
+    } | jq -s 'add | sort_by(if .estado == "decidida" or .estado == "contestado" then 0 else 1 end)'
+    # Y al pie, lo que escribieron los bots y nadie revisó, lo más viejo primero: cada pieza lleva
+    # su `bot`, y sale de la bandeja con `revisada <tipo> <id>`.
+    leer "/api/sin-revisar" | jq '[.items[] | {id, tipo, estado, bot, titulo, area, url}]'
+  } | jq -s 'add'
+  ;;
+# Lo que escribieron los bots del proyecto y el dueño todavía no revisó, lo más viejo primero;
+# con el slug de un bot, lo de ese bot. Cada pieza con su tipo, su id, su bot, su título, su
+# área, su escritorio, su dirección y el día en que nació.
+sin-revisar)
+  leer "/api/sin-revisar${1:+?bot=$(uri "${1:-}")}"
+  ;;
+# La marca de revisada (dueño): el dueño leyó lo que escribió un bot, y la pieza sale de `sin-revisar`.
+# El día y el autor los estampa el servidor; `--sacar` la devuelve a la lista.
+revisada)
+  exige 2 "revisada <tipo> <id>   ·   revisada <tipo> <id> --sacar" "$@"
+  vaciar_cola
+  if [ "${3:-}" = "--sacar" ]; then marca='{"revisada":false}'; else marca='{"revisada":true}'; fi
+  printf '%s' "$marca" | escribir PATCH "/api/items/$(uri "$1")/$(uri "$2")"
   ;;
 # La sesión decide la consulta que es suya (`decide: sesion`), o la que llega a su veredicto.
 decidir)
@@ -3640,7 +3660,12 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api aplicar-chequeo <id> --en-la-sesion "<sus palabras>" [nota]
                                             (la persona dio el OK en la sesión: el chequeo cierra aprobado, con sus palabras en la historia)
   bitacora-api decidido                     (lo que espera a la sesión: las consultas en su mano —las decididas primero, con su veredicto y su tanda;
-                                             las que pidieron más contexto; las que decide ella— y los chequeos que la persona ya miró)
+                                             las que pidieron más contexto; las que decide ella—, los chequeos que la persona ya miró,
+                                             y al pie lo que escribieron los bots sin revisar, cada pieza con su `bot`)
+  bitacora-api sin-revisar [<bot>]          (lo que escribieron los bots y el dueño no revisó, lo más viejo primero; con el slug, lo de ese bot,
+                                             y un slug sin ficha contesta 404 con los válidos)
+  bitacora-api revisada <tipo> <id> [--sacar]   (el dueño leyó la pieza que escribió un bot — dueño; sale de sin-revisar; --sacar la devuelve.
+                                             La pieza que ningún bot firmó contesta 400 revisadaSinBot, y la escritura firmada por un bot, 403)
   bitacora-api por-traducir [idioma]        (documentos, ítems, fichas y el estado vigente de cada área: lo que falta y lo que quedó viejo,
                                              cada lista con su puerta de vuelta — el estado vuelve por editar-estado con `traduccion`)
 
