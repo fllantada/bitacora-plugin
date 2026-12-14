@@ -1437,20 +1437,20 @@ pdf)
     node "$PLUGIN_DIR/pdf.mjs" "$tipo_pdf" "$id_pdf" "$@"
   ;;
 # ─────────────────────────────────────────────────────────────────────────────
-# LOS TIPOS DE UNA SUB-ÁREA — analisis · ideas · guiones · planes · bugs · gestiones · verificaciones · client-reports · decisiones · simulaciones · consultas · consultas-cliente · chequeos · objetivos
+# LOS TIPOS DE UNA SUB-ÁREA — analisis · ideas · guiones · planes · bugs · gestiones · verificaciones · solicitudes · client-reports · decisiones · simulaciones · consultas · consultas-cliente · chequeos · objetivos
 #
 # Una sub-área es el lugar y adentro cuelgan cosas de tipo distinto. El tipo se nombra
 # en plural y en la misma palabra que se lee en la app, así lo que se escribe y lo
 # que se navega dicen igual.
 # ─────────────────────────────────────────────────────────────────────────────
 tipo)
-  exige 1 "tipo <analisis|briefs|ideas|guiones|planes|bugs|gestiones|verificaciones|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [estado]" "$@"
+  exige 1 "tipo <analisis|briefs|ideas|guiones|planes|bugs|gestiones|verificaciones|solicitudes|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [estado]" "$@"
   leer "/api/items/$(uri "$1")${2:+?estado=$(uri "${2:-}")}"
   ;;
 abiertos)
   # Con la palabra de prioridad deja solo esas: `abiertos bugs critico` son los críticos sin cerrar,
   # y `abiertos planes algun-dia` lo que espera su momento en todas las áreas.
-  exige 1 "abiertos <analisis|briefs|ideas|guiones|planes|bugs|gestiones|verificaciones|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [prioridad]" "$@"
+  exige 1 "abiertos <analisis|briefs|ideas|guiones|planes|bugs|gestiones|verificaciones|solicitudes|client-reports|decisiones|simulaciones|consultas|consultas-cliente|chequeos|objetivos> [prioridad]" "$@"
   leer "/api/items/$(uri "$1")?abiertos${2:+&prioridad=$(uri "${2:-}")}"
   ;;
 de-la-subarea | del-hilo)
@@ -1494,7 +1494,7 @@ analisis)
     escribir POST "/api/hilos/$(uri "$1")/analisis"
   fi
   ;;
-brief | idea | guion | plan | bug | gestion | verificacion | client-report | simulacion | consulta | consulta-cliente | chequeo)
+brief | idea | guion | plan | bug | gestion | verificacion | solicitud | client-report | simulacion | consulta | consulta-cliente | chequeo)
   exige 1 "$comando <subarea>   < JSON" "$@"
   # Un id donde va la sub-área es la lectura confundida con el alta: se nombra la lectura.
   if [ -t 0 ] && [[ "$1" =~ ^[0-9a-f]{24}$ ]]; then
@@ -1514,6 +1514,7 @@ brief | idea | guion | plan | bug | gestion | verificacion | client-report | sim
     bug) ruta_tipo=bugs ;;
     gestion) ruta_tipo=gestiones ;;
     verificacion) ruta_tipo=verificaciones ;;
+    solicitud) ruta_tipo=solicitudes ;;
     client-report) ruta_tipo=client-reports ;;
     simulacion) ruta_tipo=simulaciones ;;
     consulta) ruta_tipo=consultas ;;
@@ -3610,7 +3611,7 @@ El trabajo (en el taller el lugar se llama SUB-ÁREA —antes «hilo»—; la AP
   bitacora-api abiertos <tipo> [prioridad]  (los que quedaron sin cerrar; el análisis y la decisión no tienen;
                                              el bug crítico va primero, y `abiertos bugs critico` deja solo esos;
                                              `abiertos planes algun-dia` y `abiertos bugs algun-dia`, lo que espera su momento en todas las áreas)
-        tipo = analisis | briefs | ideas | guiones | planes | bugs | gestiones | verificaciones | client-reports | decisiones | simulaciones | consultas | consultas-cliente | chequeos | objetivos
+        tipo = analisis | briefs | ideas | guiones | planes | bugs | gestiones | verificaciones | solicitudes | client-reports | decisiones | simulaciones | consultas | consultas-cliente | chequeos | objetivos
   bitacora-api simulaciones [estado]        (los experimentos del proyecto; `calificando` son los que esperan a la persona)
   bitacora-api chequeos [estado]            (lo que se aprueba MIRANDO; `abierto` espera los ojos de la persona)
   bitacora-api capturar [--reemplazar] <subarea> <archivo...> (sube las capturas y devuelve la ruta de cada una: la nombra el paso de un chequeo, y el texto de un punto la muestra con ![pie](/adjunto/<ruta>);
@@ -3716,6 +3717,15 @@ Escritura (el cuerpo JSON entra por stdin):
         `bitacora-api contexto | jq '.verificaciones'` trae las pendientes que llegaron a su día, la más vieja primero;
         `mover verificaciones <id>` {"estado":"hecha","nota":"lo que se vio"} o {"estado":"descartada","nota":"por qué"} la cierran (sin nota, 400 cierreSinNota);
         `corregir verificaciones <id>` {"desde":"2026-12-16"} corre la fecha
+  bitacora-api solicitud <area>                {"titulo":"Avisar el pico de errores antes del corte","queEs":"Lo que el bot de Logs necesita para ver un pico mientras pasa","cuerpo":{"es":"# Qué se pide\n…\n\n# Por qué\n…"}}
+        lo que un BOT pide que se construya para hacer su trabajo —un dato que le falta, una alerta que lo avise antes, un cambio en lo que mira—:
+        es del área de su tema y nace `abierta`; «Qué se pide» lo dice como para planificarlo y «Por qué», lo que vio que lo pide con su evidencia;
+        `mover solicitudes <id>` {"estado":"tomada","tomadaPor":"<id del plan o del objetivo>"} la toma (sin tomadaPor, 400 solicitudSinQuienLaTome;
+        con un id que no es ni plan ni objetivo del proyecto, 404 tomadaPorInexistente); {"estado":"hecha","nota":"lo que se hizo"} o
+        {"estado":"descartada","nota":"por qué"} la cierran (sin nota, 400 cierreSinNota); `hecha` también pide tomadaPor: la tomada ya lo lleva,
+        la que nunca se tomó lo suma en el mismo movimiento; {"estado":"abierta"} la reabre y le saca tomadaPor, con la nota de su historia
+        nombrando quién la tenía; la abierta no lleva tomadaPor (400 tomadaPorSinTomarla); `item solicitudes <id>` trae `tomadaPor` como
+        {"id","tipo","titulo","estado","enlace"}; `abiertos solicitudes` lista las abiertas y las tomadas
   bitacora-api a-gestion <plan-id>             (retirado el 2026-11-05: pasar un plan a gestión contesta 400 tipoRetirado; el plan que espera a una persona lleva su bloqueo)
   bitacora-api objetivo                        {"titulo":"…","queEs":"…","cuerpo":{"es":"# Qué se busca\n…\n\n# Por qué\n…\n\n# Cuándo está logrado\n…"},"areas":["<área>"],"dependeDe":["<id>"]}
         lo que varias piezas persiguen juntas: es del proyecto y nace sin lugar, `abierto`; sus tres secciones van sin código y en el techo de «Qué cambia»,

@@ -202,6 +202,7 @@ colour:
 | **Consultation** · **Client Question** | something that holds something up: the OPEN decision, with who decides it —the person, the client or the session—; several gather in a BATCH the person answers in one go ON THE WEB, and the batch that is a client question gathers what the client decides (§The Consultation) | the batch, its title and its `queEs` —what it holds up and what happens with what is decided—; each decision, its whole frame and its `decide` | the batch's, read from its decisions: abierta · contestada · aplicada · descartada; the client's, por-preguntar · preguntada · respondida · aplicada · descartada |
 | **Visual Check** | what gets approved by LOOKING: the run of screens a session produced; the person accepts or rejects each screen ON THE WEB, with the before and the after in the same place | its `queEs` —one line for the owner—, the run it verifies, and its steps: each with its context, the capture under judgement, how you get there and its step of the run; the highlighted screen carries the session's doubt and the change it would make | abierto · contestado · aplicado · descartado |
 | **Verification** | what gets looked at AFTER delivery, from a date —a campaign read seven days after launch, a weekly retro, an account's first month—: no goal counts it, so none waits for it (§Verifications) | its body, with What we look at · How we look, and its `desde` (YYYY-MM-DD) | pendiente · hecha · descartada — closing it takes its `nota`: what was seen |
+| **Request** (`solicitud`) | what one of the owner's bots asks to have built to do its job —a missing piece of data, an earlier alert, a change in what it watches—: it lives in the area of its topic and says at every moment what happened to the ask (§Requests) | its body, with What's asked · Why | abierta · tomada · hecha · descartada — taking it and marking it `hecha` name its `tomadaPor`, the plan or goal that handles it; reopening it drops it, and closing it takes its `nota` |
 | **Goal** | what several pieces pursue TOGETHER —the back end, the web and the app of one feature—: it belongs to the project and is born with no place; each plan, bug or analysis names it in its `objetivo` field, and its page lists what pursues it with the progress (§The Goal) | its body with three sections, no code and within the ceiling of «What changes»: What we're after, Why and When it's achieved | abierto · logrado · descartado — closing it takes its `nota`, and `logrado` takes no active plans: its pending plans are dropped with it |
 
 ```bash
@@ -1565,6 +1566,33 @@ JSON
 $API -p <project> contexto | jq '.verificaciones'                        # the ones whose day arrived
 $API -p <project> mover verificaciones <id> <<< '{"estado":"hecha","nota":"what was seen"}'
 $API -p <project> corregir verificaciones <id> <<< '{"desde":"2026-12-16"}'   # the day moves on
+```
+
+## Requests — what a bot asks to have built
+
+**A request is what one of the owner's bots asks to have built to do its job**, signed
+`bot:<slug>` (`proyecto.bots` in `contexto` says who each one is). It is born `abierta` in the
+area of its topic, with «What's asked» and «Why». The session that plans its work **takes it**:
+the move to `tomada` carries `tomadaPor`, the id of the plan or goal of the project that handles
+it (without it, 400 `solicitudSinQuienLaTome`; with an id that is neither, 404
+`tomadaPorInexistente`). The session that signs that plan off moves it to **`hecha`** with what
+was done, and one that stops applying is **`descartada`** with its why; both take their `nota`
+(400 `cierreSinNota`). **`hecha` also needs `tomadaPor`**: the plan or goal that handled it is the
+trail the bot follows on its ask. A taken request already carries it; one never taken names it in
+the same move (without it, 400 `solicitudSinQuienLaTome`).
+
+**Reopening it drops whoever had it**: the move to `abierta` removes `tomadaPor`, and the note of
+that move in its history names the plan or goal that had it, with its title and id. Taking it again
+names `tomadaPor` once more. An `abierta` request carries no `tomadaPor`: creating it open or
+patching it while it stays open with that field answers 400 `tomadaPorSinTomarla`, and the field
+goes with the move to `tomada`.
+
+```bash
+$API -p <project> abiertos solicitudes                                   # the open and the taken ones, across areas
+$API -p <project> mover solicitudes <id> <<< '{"estado":"tomada","tomadaPor":"<plan or goal id>"}'
+$API -p <project> mover solicitudes <id> <<< '{"estado":"hecha","nota":"what was done"}'   # a taken one; otherwise add "tomadaPor"
+$API -p <project> mover solicitudes <id> <<< '{"estado":"abierta","nota":"why it comes back"}'  # drops its tomadaPor; the history keeps who had it
+$API -p <project> item solicitudes <id> | jq '{estado, tomadaPor}'       # tomadaPor: {id, tipo, titulo, estado, enlace}
 ```
 
 ## The Goal — what several pieces pursue together
