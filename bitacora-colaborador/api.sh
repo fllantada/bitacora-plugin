@@ -992,6 +992,21 @@ escribir-responsables)
   vaciar_cola
   printf '%s' "$lista_json" | escribir PUT "/api/responsables"
   ;;
+# Los bots del dueño que escriben en el proyecto por el conector —los canales de Claude Duet—:
+# cada ficha como se escribe, con su nombre y lo que hace en todas sus capas; con un slug, esa.
+bots)
+  if [ -n "${1:-}" ]; then leer "/api/bots/$(uri "$1")"; else leer "/api/bots"; fi
+  ;;
+# Da de alta la ficha de un bot, o la corrige (dueño): `{nombre, queHace, escritoEn?}` por stdin.
+# El slug es el nombre corto con que firma, y `dueno` queda para el dueño.
+#   bitacora-api escribir-bot logs <<'JSON'
+#   {"nombre":"Logs","queHace":"Revisa los registros de errores y escribe lo que encuentra como bug"}
+#   JSON
+escribir-bot)
+  exige 1 "escribir-bot <slug>   < {\"nombre\",\"queHace\",\"escritoEn\"?}" "$@"
+  vaciar_cola
+  escribir PUT "/api/bots/$(uri "$1")"
+  ;;
 # Declara si el proyecto se sostiene con tests (dueño), el dato que elige qué corre /coding.
 # Antes de cada commit corre, con `sí`, la suite que existe, y con `no`, tipos y lint; el
 # proyecto sin declarar vale `sí`. `contexto` lo lee en `proyecto.tests`.
@@ -3528,6 +3543,9 @@ El sistema del proyecto — la tríada y las instrucciones. Primera lectura al l
   bitacora-api escribir-responsables        < lista.json   (la reemplaza entera — dueño; [] la saca)
         [{"slug":"merch","nombre":{"es":"Merch","en":"Merch"},"tinta":"violeta","email":"merch@…"}] · tinta: turquesa · violeta · rosa · ambar · email opcional
   bitacora-api escribir-tests <sí|no>       (si el código se sostiene con tests — dueño; contexto lo lee en proyecto.tests, sí sin declarar)
+  bitacora-api bots [<slug>]                (los bots del dueño que escriben por el conector, cada ficha como se escribe; con un slug, esa)
+  bitacora-api escribir-bot <slug>          < {"nombre","queHace","escritoEn"?}   (da de alta la ficha de un bot o la corrige — dueño;
+                                             el slug es con lo que firma: sus piezas salen firmadas bot:<slug>, y `dueno` queda para el dueño)
   bitacora-api flujos [--area <slug>]       · bitacora-api flujo <slug>
                                             (con --area, los que viven en ella y los que pasan por ahí;
                                              cada flujo trae sus `pantallas`: al-dia, por-renovar, incompleto o sin-pantallas)

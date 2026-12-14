@@ -2028,7 +2028,9 @@ means HERE, and whose voice it is — the client's vocabulary wins), the **stack
 piece with its responsibility, its level and what it is built with), and the **flows**
 (end-to-end journeys, step by step, the project's integration tests), the **sources**
 (`fuentes`: what the client handed over, with how old each thing is and which one rules),
-the **people responsible** for the manual steps (`proyecto.responsables`, each with their colour)
+the **people responsible** for the manual steps (`proyecto.responsables`, each with their colour),
+the owner's **bots** (`proyecto.bots`, each with its `slug`, its `nombre` and what it does in
+`queHace`: a piece signed `bot:<slug>` was written by that bot of the project)
 — plus the project's
 **instructions** (`instrucciones`: how the job cycle runs here — where each session
 stands, what gates a commit, how the PR goes out, how it is billed), as raw markdown
