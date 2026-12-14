@@ -1571,7 +1571,9 @@ $API -p <project> corregir verificaciones <id> <<< '{"desde":"2026-12-16"}'   # 
 ## Requests — what a bot asks to have built
 
 **A request is what one of the owner's bots asks to have built to do its job**, signed
-`bot:<slug>` (`proyecto.bots` in `contexto` says who each one is). It is born `abierta` in the
+`bot:<slug>` (`proyecto.bots` in `contexto` says who each active one is; a retired bot's card is
+read by its slug, with `$API -p <project> bots <slug>` or `GET /api/bots/<slug>`, and carries its
+`retirado`). It is born `abierta` in the
 area of its topic, with «What's asked» and «Why». The session that plans its work **takes it**:
 the move to `tomada` carries `tomadaPor`, the id of the plan or goal of the project that handles
 it (without it, 400 `solicitudSinQuienLaTome`; with an id that is neither, 404
@@ -2057,8 +2059,10 @@ piece with its responsibility, its level and what it is built with), and the **f
 (end-to-end journeys, step by step, the project's integration tests), the **sources**
 (`fuentes`: what the client handed over, with how old each thing is and which one rules),
 the **people responsible** for the manual steps (`proyecto.responsables`, each with their colour),
-the owner's **bots** (`proyecto.bots`, each with its `slug`, its `nombre` and what it does in
-`queHace`: a piece signed `bot:<slug>` was written by that bot of the project)
+the owner's active **bots** (`proyecto.bots`, each with its `slug`, its `nombre` and what it does
+in `queHace`: a piece signed `bot:<slug>` was written by that bot of the project; a retired bot's
+card is read by its slug, with `$API -p <project> bots <slug>` or `GET /api/bots/<slug>`, and
+carries its `retirado`)
 — plus the project's
 **instructions** (`instrucciones`: how the job cycle runs here — where each session
 stands, what gates a commit, how the PR goes out, how it is billed), as raw markdown

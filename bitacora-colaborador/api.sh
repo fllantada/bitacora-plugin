@@ -992,20 +992,47 @@ escribir-responsables)
   vaciar_cola
   printf '%s' "$lista_json" | escribir PUT "/api/responsables"
   ;;
-# Los bots del dueño que escriben en el proyecto por el conector —los canales de Claude Duet—:
-# cada ficha como se escribe, con su nombre y lo que hace en todas sus capas; con un slug, esa.
+# Los bots activos del dueño que escriben en el proyecto por el conector —los canales de Claude
+# Duet—: cada ficha como se escribe, con su nombre, lo que hace y sus lecciones en todas sus capas;
+# con un slug, esa, también la del bot retirado.
 bots)
   if [ -n "${1:-}" ]; then leer "/api/bots/$(uri "$1")"; else leer "/api/bots"; fi
   ;;
-# Da de alta la ficha de un bot, o la corrige (dueño): `{nombre, queHace, escritoEn?}` por stdin.
-# El slug es el nombre corto con que firma, y `dueno` queda para el dueño.
+# Da de alta la ficha de un bot, o la corrige (dueño): `{nombre, queHace, escritoEn?, lecciones?}`
+# por stdin. El slug es el nombre corto con que firma, y `dueno` queda para el dueño. `lecciones`
+# reescribe la lista entera —así se corrige o se retira una— y sin ella queda como estaba.
 #   bitacora-api escribir-bot logs <<'JSON'
 #   {"nombre":"Logs","queHace":"Revisa los registros de errores y escribe lo que encuentra como bug"}
 #   JSON
 escribir-bot)
-  exige 1 "escribir-bot <slug>   < {\"nombre\",\"queHace\",\"escritoEn\"?}" "$@"
+  exige 1 "escribir-bot <slug>   < {\"nombre\",\"queHace\",\"escritoEn\"?,\"lecciones\"?}" "$@"
   vaciar_cola
   escribir PUT "/api/bots/$(uri "$1")"
+  ;;
+# Retira un bot (dueño): su ficha queda para leer sus firmas con su nombre, y el bot ya no escribe
+# ni abre su inbox. `--volver` lo vuelve a activar.
+retirar-bot)
+  exige 1 "retirar-bot <slug>   ·   retirar-bot <slug> --volver" "$@"
+  vaciar_cola
+  if [ "${2:-}" = "--volver" ]; then retiro='{"retirado":false}'; else retiro='{"retirado":true}'; fi
+  printf '%s' "$retiro" | escribir PATCH "/api/bots/$(uri "$1")"
+  ;;
+# Thinking le escribe a un bot (dueño): `{texto, pieza?: {tipo, id}, leccion?}` por stdin. La pieza
+# es una que firmó ese bot, y la lección entra a su ficha con el número del mensaje.
+#   bitacora-api mensaje logs <<'JSON'
+#   {"texto":"El pico del 12 era del deploy, no de la base: lo descarté","pieza":{"tipo":"bug","id":"<id>"},
+#    "leccion":"Cruzar el pico con los deploys del día antes de abrir el bug"}
+#   JSON
+mensaje)
+  exige 1 "mensaje <bot>   < {\"texto\",\"pieza\"?:{\"tipo\",\"id\"},\"leccion\"?}" "$@"
+  vaciar_cola
+  escribir POST "/api/bots/$(uri "$1")/mensajes"
+  ;;
+# El inbox de un bot sin mover su cursor (dueño): los mensajes, lo que pasó con sus piezas y con
+# lo que nació de ellas, y sus lecciones, desde su cursor o desde el día que se pide.
+inbox)
+  exige 1 "inbox <bot> [<desde>]" "$@"
+  leer "/api/bots/$(uri "$1")/inbox${2:+?desde=$(uri "${2:-}")}"
   ;;
 # Declara si el proyecto se sostiene con tests (dueño), el dato que elige qué corre /coding.
 # Antes de cada commit corre, con `sí`, la suite que existe, y con `no`, tipos y lint; el
@@ -3575,9 +3602,18 @@ El sistema del proyecto — la tríada y las instrucciones. Primera lectura al l
   bitacora-api escribir-responsables        < lista.json   (la reemplaza entera — dueño; [] la saca)
         [{"slug":"merch","nombre":{"es":"Merch","en":"Merch"},"tinta":"violeta","email":"merch@…"}] · tinta: turquesa · violeta · rosa · ambar · email opcional
   bitacora-api escribir-tests <sí|no>       (si el código se sostiene con tests — dueño; contexto lo lee en proyecto.tests, sí sin declarar)
-  bitacora-api bots [<slug>]                (los bots del dueño que escriben por el conector, cada ficha como se escribe; con un slug, esa)
-  bitacora-api escribir-bot <slug>          < {"nombre","queHace","escritoEn"?}   (da de alta la ficha de un bot o la corrige — dueño;
-                                             el slug es con lo que firma: sus piezas salen firmadas bot:<slug>, y `dueno` queda para el dueño)
+  bitacora-api bots [<slug>]                (los bots activos del dueño que escriben por el conector, cada ficha como se escribe,
+                                             con sus lecciones; con un slug, esa, también la del retirado)
+  bitacora-api escribir-bot <slug>          < {"nombre","queHace","escritoEn"?,"lecciones"?}   (da de alta la ficha de un bot o la corrige — dueño;
+                                             el slug es con lo que firma: sus piezas salen firmadas bot:<slug>, y `dueno` queda para el dueño;
+                                             lecciones es la lista entera, [{"texto","fecha"?,"mensaje"?}], y sin ella queda como estaba)
+  bitacora-api retirar-bot <slug> [--volver]   (retira un bot — dueño: su ficha queda para leer sus firmas, y el bot ya no escribe
+                                             ni abre su inbox, 403 botRetirado; sale de bots y de contexto; --volver lo activa)
+  bitacora-api mensaje <bot>                < {"texto","pieza"?:{"tipo","id"},"leccion"?}   (Thinking le escribe al bot — dueño;
+                                             la pieza es una que firmó ese bot —otra, 400 piezaDeOtroBot—, y la lección entra a su ficha)
+  bitacora-api inbox <bot> [<desde>]        (lo que el bot lee al arrancar, sin mover su cursor — dueño: los mensajes, lo que pasó con sus
+                                             piezas y con los planes y objetivos que nacieron de ellas, y sus lecciones; desde su cursor,
+                                             o desde <desde> (YYYY-MM-DD); el bot lo abre con la herramienta inbox del conector)
   bitacora-api flujos [--area <slug>]       · bitacora-api flujo <slug>
                                             (con --area, los que viven en ella y los que pasan por ahí;
                                              cada flujo trae sus `pantallas`: al-dia, por-renovar, incompleto o sin-pantallas)
