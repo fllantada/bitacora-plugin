@@ -233,8 +233,9 @@ fi
 # config.local y junta los planes en `encargado` con `ficha.para: "productora"` —los que un
 # proyecto dejó con `bitacora-api a-la-productora <plan-id>`—, cada uno con su proyecto, su
 # título, su enlace y `ficha.produccion` (el enlace de su plan de producción) cuando la
-# productora ya lo escribió. Con --json, el arreglo para jq. Una llave vencida o sin red se
-# dice por stderr y se sigue con las demás.
+# productora ya lo escribió. El pedido entre proyectos (`contrato: "entre-proyectos"`) nace ya
+# con `ficha.para` y sale en la misma lista. Con --json, el arreglo para jq. Una llave vencida o
+# sin red se dice por stderr y se sigue con las demás.
 if [ "${1:-}" = "encargos-de-pieza" ]; then
   BASE="${BITACORA_URL:-$(valor_de url || true)}"
   BASE="${BASE:-https://bitacora.dev-fran.com}"
@@ -1673,7 +1674,9 @@ ficha)
 # en UN solo PATCH (el servidor cobra ahí lo que el estado pide: las secciones del plan). Contesta el
 # enlace del plan y la línea para avisarle a CREATOR; CREATOR lo encuentra con `encargos-de-pieza`.
 # Con --seco lee el plan y dice lo que haría, sin escribir. Un plan que ya está encargado a la
-# productora contesta lo mismo sin repetir la escritura.
+# productora contesta lo mismo sin repetir la escritura. El pedido entre proyectos
+# (`contrato: "entre-proyectos"`) nace `encargado` con `ficha.para` desde el alta, y por eso no
+# pasa por este gesto: `encargos-de-pieza` lo lista igual.
 #
 #   bitacora-api -p cliencer a-la-productora 6b0048f17ecc67005db94923 --seco
 #   bitacora-api -p cliencer a-la-productora 6b0048f17ecc67005db94923
@@ -3735,7 +3738,8 @@ Escritura (el cuerpo JSON entra por stdin):
         `ficha.para: "productora"` en una sola escritura, y contesta su enlace y la línea para avisarle a CREATOR; con --seco lee el plan
         y dice lo que haría sin escribir; el 400 del servidor llega tal cual, con lo que el plan debe cumplir para quedar encargado)
   bitacora-api encargos-de-pieza [--json]       (sin -p: los planes `encargado` con `ficha.para: "productora"` de TODOS los proyectos de la máquina,
-        cada uno con su proyecto, su título, su enlace y `ficha.produccion` —el plan de producción— cuando la productora ya lo escribió)
+        cada uno con su proyecto, su título, su enlace y `ficha.produccion` —el plan de producción— cuando la productora ya lo escribió;
+        el pedido entre proyectos, que nace ya con `ficha.para`, sale en la misma lista)
   bitacora-api idea <subarea>                  {"titulo":"…","queEs":"…","idea":{"subtitulo":"la escena en una frase","momento":[{"texto":"…","imagen":"<ruta de adjunto>"}],"pilares":[{"nombre":"Parar","texto":"…"}],"hooks":[{"letra":"A","frase":"…","mecanismo":"…","evidencia":"…"}],"estructura":[{"tramo":"0–5 s · Hook","que":"…","tecnica":"…"}],"propuestas":[{"decision":"…","propuesta":"…","tipo":"propuesta"}],"audiencia":"…","canal":"…","formato":"…","recursos":[{"k":"…","v":"…"}],"restricciones":[{"k":"…","v":"…"}]},"objetivo":"<id>"}
         el paso 0 del proceso creativo: la idea pre-armada por la sesión, que la persona firma propuesta por propuesta
         ANTES de pensar el cómo; la `resolucion` no viaja con el cuerpo — se firma con `resolver ideas <id> <n>` — y
@@ -3776,6 +3780,9 @@ Escritura (el cuerpo JSON entra por stdin):
         con «Ninguna» en Restricciones y en Lo aprobado cuando no hay—, sin "visual" (lo que se mira de una pieza son sus pausas), con "modelo" y "esfuerzo";
         se entrega con ficha.entregable y el reporte ## Hecho · ## Cómo quedó · ## Dónde vive · ## Gasto · ## Decisiones sobre la marcha · ## Fricciones · ## Para decidir;
         se corrige con `corregir planes <id>` mientras el plan no empezó (después, 400 contratoFijo), y `item planes <id>` lo trae en `contrato`
+        "contrato":"entre-proyectos" hace del plan el PEDIDO de una pieza terminada a otro proyecto (hoy la productora): nace "estado":"encargado" con "ficha":{"para":"<proyecto>"}
+        (sin destino, 400 pedidoSinDestino), con las secciones # Qué se pide · # Para cuándo · # Formato · # Qué no se toca · # Material —las dos últimas dicen «Ninguno» cuando no hay—,
+        sin "visual", "modelo" ni "esfuerzo"; se entrega con ficha.entregable y el reporte ## Notas · ## Dónde está, y descartarlo pide `nota`, el motivo que lee quien pidió (400 cierreSinNota)
   bitacora-api bug <subarea>                   {"titulo":"…","prioridad":"critico","cuerpo":{"es":"# Qué se observa\n…\n\n# Dónde\n…\n\n# Cómo se reproduce\n…"},"flujos":["…"]}
         "prioridad": critico · mayor · menor · algun-dia — en qué orden se toma entre los de su escritorio; sin declararla es mayor,
         el crítico abierto encabeza toda lista, cruzando áreas, y algun-dia espera su momento al pie, como el del plan
