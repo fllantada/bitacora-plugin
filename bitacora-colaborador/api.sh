@@ -1010,6 +1010,17 @@ escribir-bot)
   vaciar_cola
   escribir PUT "/api/bots/$(uri "$1")"
   ;;
+# Da de alta una ficha nueva: `{nombre, queHace, escritoEn?}` por stdin, y el slug que ya tiene la
+# suya contesta 409 `botExistente`. Es la ruta con que un bot sin ficha se da de alta él mismo desde
+# el conector (`POST /api/bots/<slug>` firmando con ese slug); desde la máquina la firma el dueño.
+#   bitacora-api alta-bot ads <<'JSON'
+#   {"nombre":"Cliencer Ads","queHace":"Analiza la pauta paga en Meta y escribe el análisis diario"}
+#   JSON
+alta-bot)
+  exige 1 "alta-bot <slug>   < {\"nombre\",\"queHace\",\"escritoEn\"?}" "$@"
+  vaciar_cola
+  escribir POST "/api/bots/$(uri "$1")"
+  ;;
 # Retira un bot (dueño): su ficha queda para leer sus firmas con su nombre, y el bot ya no escribe
 # ni abre su inbox. `--volver` lo vuelve a activar.
 retirar-bot)
@@ -3610,6 +3621,9 @@ El sistema del proyecto — la tríada y las instrucciones. Primera lectura al l
   bitacora-api escribir-bot <slug>          < {"nombre","queHace","escritoEn"?,"lecciones"?}   (da de alta la ficha de un bot o la corrige — dueño;
                                              el slug es con lo que firma: sus piezas salen firmadas bot:<slug>, y `dueno` queda para el dueño;
                                              lecciones es la lista entera, [{"texto","fecha"?,"mensaje"?}], y sin ella queda como estaba)
+  bitacora-api alta-bot <slug>              < {"nombre","queHace","escritoEn"?}   (da de alta una ficha nueva:
+                                             el slug con ficha contesta 409 botExistente; es la ruta del bot sin ficha, que se da de alta
+                                             él mismo por el conector firmando con su slug, y las lecciones quedan en escribir-bot)
   bitacora-api retirar-bot <slug> [--volver]   (retira un bot — dueño: su ficha queda para leer sus firmas, y el bot ya no escribe
                                              ni abre su inbox, 403 botRetirado; sale de bots y de contexto; --volver lo activa)
   bitacora-api mensaje <bot>                < {"texto","pieza"?:{"tipo","id"},"leccion"?}   (Thinking le escribe al bot — dueño;
